@@ -1,0 +1,68 @@
+package main
+
+import (
+ "net/http"
+ "net/http/httptest"
+ "strings"
+ "testing"
+)
+
+func TestNormalizeLevel(t *testing.T) {
+ for _,tt:=range []struct{input string;want JLPTLevel}{
+  {"n5",N5},{" N4 ",N4},{"N3",N3},{"n2",N2},{"N1",N1},{"N0",""},{"",""},
+ } {
+  t.Run(tt.input,func(t *testing.T){if got:=normalizeLevel(tt.input);got!=tt.want {t.Errorf("normalizeLevel(%q)=%q, want %q",tt.input,got,tt.want)}})
+ }
+}
+
+func TestQuizModes(t *testing.T) {
+ for _,tt:=range []struct{kind QuizKind;mode QuizMode;valid bool}{
+  {KindVocab,ModeKanjiToMeaning,true},
+  {KindVocab,ModeFlashcard,true},
+  {KindVocab,ModeCharToReading,false},
+  {KindKanji,ModeCharToReading,true},
+  {KindKanji,ModeFlashcard,false},
+  {KindGrammar,ModePatternToMeaning,true},
+  {KindGrammar,ModeMeaningToPattern,true},
+  {KindGrammar,ModeKanjiToMeaning,false},
+  {QuizKind("invalid"),ModeKanjiToMeaning,false},
+ } {
+  if got:=validMode(tt.kind,tt.mode);got!=tt.valid {t.Errorf("validMode(%q,%q)=%v, want %v",tt.kind,tt.mode,got,tt.valid)}
+ }
+ if defaultMode(KindKanji)!=ModeCharToMeaning {t.Error("incorrect kanji default")}
+ if defaultMode(KindGrammar)!=ModePatternToMeaning {t.Error("incorrect grammar default")}
+ if defaultMode(KindVocab)!=ModeKanjiToMeaning {t.Error("incorrect vocab default")}
+}
+
+func TestScoreForAnswer(t *testing.T) {
+ for _,tt:=range []struct{correct bool;streak,want int}{
+  {false,0,0},{false,9,0},{true,0,10},{true,2,10},{true,3,20},{true,4,20},{true,5,30},
+ } {
+  if got:=scoreForAnswer(tt.correct,tt.streak);got!=tt.want {t.Errorf("scoreForAnswer(%v,%d)=%d, want %d",tt.correct,tt.streak,got,tt.want)}
+ }
+}
+
+func TestGradeSession(t *testing.T) {
+ for _,tt:=range []struct{correct,total int;prefix string}{
+  {0,0,"N/A"},{10,10,"S"},{95,100,"S"},{80,100,"A"},{65,100,"B"},{50,100,"C"},{49,100,"D"},
+ } {
+  sess:=&QuizSession{Correct:tt.correct,Total:tt.total}
+  if got:=gradeSession(sess);!strings.HasPrefix(got,tt.prefix) {t.Errorf("gradeSession(%d/%d)=%q, want prefix %q",tt.correct,tt.total,got,tt.prefix)}
+ }
+}
+
+func TestJLPTHTTPMethodValidation(t *testing.T) {
+ for _,path:=range []string{"/api/v1/quiz/start","/api/v1/quiz/answer"} {
+  rec:=httptest.NewRecorder()
+  router().ServeHTTP(rec,httptest.NewRequest(http.MethodGet,path,nil))
+  if rec.Code!=http.StatusMethodNotAllowed {t.Errorf("GET %s status=%d, want 405",path,rec.Code)}
+  if !strings.Contains(rec.Body.String(),"method_not_allowed") {t.Errorf("GET %s missing error code: %s",path,rec.Body.String())}
+ }
+}
+
+func TestJLPTHealth(t *testing.T) {
+ rec:=httptest.NewRecorder()
+ router().ServeHTTP(rec,httptest.NewRequest(http.MethodGet,"/health",nil))
+ if rec.Code!=http.StatusOK {t.Fatalf("health status=%d: %s",rec.Code,rec.Body.String())}
+ if !strings.Contains(rec.Body.String(),"ok") {t.Errorf("unexpected health response: %s",rec.Body.String())}
+}
