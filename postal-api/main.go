@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 )
 
 // PostalRecord holds address data for a single postal code
@@ -169,6 +168,15 @@ func parseCSVLine(line string) []string {
 	return fields
 }
 
+// validPostalCode requires exactly seven ASCII digits after hyphen normalization.
+func validPostalCode(code string) bool {
+	if len(code) != 7 { return false }
+	for i := 0; i < len(code); i++ {
+		if code[i] < '0' || code[i] > '9' { return false }
+	}
+	return true
+}
+
 // Lookup by postal code
 func (d *PostalDB) lookup(code string) ([]PostalRecord, bool) {
 	// Normalize: remove hyphen
@@ -228,7 +236,7 @@ func handleLookup(w http.ResponseWriter, r *http.Request) {
 
 	// Validate: 7 digits
 	normalized := strings.ReplaceAll(code, "-", "")
-	if utf8.RuneCountInString(normalized) != 7 {
+	if !validPostalCode(normalized) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error":   "invalid_format",
 			"message": "郵便番号は7桁で入力してください（例: 1500001 または 150-0001）",
@@ -274,7 +282,7 @@ func handleSearch(w http.ResponseWriter, r *http.Request) {
 func handleValidate(w http.ResponseWriter, r *http.Request) {
 	code := r.URL.Query().Get("code")
 	normalized := strings.ReplaceAll(code, "-", "")
-	isValid := utf8.RuneCountInString(normalized) == 7
+	isValid := validPostalCode(normalized)
 	exists := false
 
 	if isValid {
