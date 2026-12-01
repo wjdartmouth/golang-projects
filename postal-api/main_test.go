@@ -78,3 +78,31 @@ func TestPostalHandlers(t *testing.T) {
   })
  }
 }
+
+func TestValidPostalCode(t *testing.T) {
+ for _, tt := range []struct{code string; want bool}{
+  {"1500001",true},{"0000000",true},{"150-0001",false},
+  {"123456",false},{"12345678",false},{"abcdefg",false},
+  {"１２３４５６７",false},{"123 567",false},{"",false},
+ } {
+  if got:=validPostalCode(tt.code);got!=tt.want {t.Errorf("validPostalCode(%q)=%v, want %v",tt.code,got,tt.want)}
+ }
+}
+
+func TestPostalRejectsNonNumericCodes(t *testing.T) {
+ previous:=db
+ db=newSampleDB()
+ defer func(){db=previous}()
+ for _,tt:=range []struct{path string;handler http.HandlerFunc;status int;contains string}{
+  {"/api/v1/postal/lookup?code=abcdefg",handleLookup,400,"invalid_format"},
+  {"/api/v1/postal/lookup?code=１２３４５６７",handleLookup,400,"invalid_format"},
+  {"/api/v1/postal/validate?code=abcdefg",handleValidate,200,`"is_valid_format":false`},
+  {"/api/v1/postal/validate?code=150-0001",handleValidate,200,`"is_valid_format":true`},
+ } {
+  rec:=httptest.NewRecorder()
+  tt.handler(rec,httptest.NewRequest(http.MethodGet,tt.path,nil))
+  if rec.Code!=tt.status || !strings.Contains(rec.Body.String(),tt.contains) {
+   t.Errorf("%s: status=%d body=%s",tt.path,rec.Code,rec.Body.String())
+  }
+ }
+}
