@@ -2,6 +2,7 @@ package main
 
 import (
  "net/http"
+ "encoding/json"
  "net/http/httptest"
  "strings"
  "testing"
@@ -65,4 +66,29 @@ func TestJLPTHealth(t *testing.T) {
  router().ServeHTTP(rec,httptest.NewRequest(http.MethodGet,"/health",nil))
  if rec.Code!=http.StatusOK {t.Fatalf("health status=%d: %s",rec.Code,rec.Body.String())}
  if !strings.Contains(rec.Body.String(),"ok") {t.Errorf("unexpected health response: %s",rec.Body.String())}
+}
+
+func TestQuizStartValidation(t *testing.T) {
+ for _,tt:=range []struct{name,body,code string}{
+  {"malformed","{","invalid_json"},
+  {"invalid level",`{"level":"N0"}`,"invalid_level"},
+  {"invalid kind",`{"level":"N5","kind":"unknown"}`,"invalid_kind"},
+  {"incompatible mode",`{"level":"N5","kind":"kanji","mode":"flashcard"}`,"invalid_mode"},
+ } {
+  t.Run(tt.name,func(t *testing.T){
+   rec:=httptest.NewRecorder()
+   router().ServeHTTP(rec,httptest.NewRequest(http.MethodPost,"/api/v1/quiz/start",strings.NewReader(tt.body)))
+   if rec.Code!=http.StatusBadRequest {t.Fatalf("status=%d, want 400: %s",rec.Code,rec.Body.String())}
+   var body map[string]interface{}
+   if err:=json.Unmarshal(rec.Body.Bytes(),&body);err!=nil {t.Fatalf("invalid response JSON: %v",err)}
+   if !strings.Contains(rec.Body.String(),tt.code) {t.Errorf("response missing %q: %s",tt.code,rec.Body.String())}
+  })
+ }
+}
+
+func TestQuizAnswerUnknownSession(t *testing.T) {
+ rec:=httptest.NewRecorder()
+ router().ServeHTTP(rec,httptest.NewRequest(http.MethodPost,"/api/v1/quiz/answer",strings.NewReader(`{"session_id":"does-not-exist","item_id":"x","choice_id":"y"}`)))
+ if rec.Code!=http.StatusNotFound {t.Fatalf("status=%d, want 404: %s",rec.Code,rec.Body.String())}
+ if !strings.Contains(rec.Body.String(),"session_not_found") {t.Errorf("unexpected body: %s",rec.Body.String())}
 }
