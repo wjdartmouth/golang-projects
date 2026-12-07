@@ -6,6 +6,7 @@ import (
  "net/http/httptest"
  "strings"
  "testing"
+ "time"
 )
 
 func TestNormalizeLevel(t *testing.T) {
@@ -138,4 +139,30 @@ func TestFlashcardQuizLifecycle(t *testing.T) {
  if code!=http.StatusGone {t.Errorf("finished session current status=%d, want 410",code)}
  code,_=request(http.MethodPost,"/api/v1/quiz/answer",`{"session_id":"`+start.SessionID+`","item_id":"ignored","correct":true}`)
  if code!=http.StatusConflict {t.Errorf("repeated answer status=%d, want 409",code)}
+}
+
+func TestSessionStoreExpiresInactiveSessions(t *testing.T) {
+ now:=time.Now()
+ sessions:=&SessionStore{sessions:map[string]*QuizSession{
+  "fresh":{ID:"fresh",UpdatedAt:now.Add(-time.Minute)},
+  "expired":{ID:"expired",UpdatedAt:now.Add(-sessionTTL-time.Minute)},
+  "boundary":{ID:"boundary",UpdatedAt:now.Add(-sessionTTL)},
+ }}
+ if _,ok:=sessions.Get("expired");ok {t.Fatal("expired session was returned")}
+ if _,ok:=sessions.Get("fresh");!ok {t.Fatal("fresh session was lost")}
+ if got:=sessions.ActiveCount();got!=1 {t.Fatalf("active count=%d, want 1",got)}
+ if _,ok:=sessions.Get("boundary");ok {t.Fatal("boundary session was not expired")}
+}
+
+func TestExpiredQuizAnswerReturnsGone(t *testing.T) {
+ previous:=store
+ store=&SessionStore{sessions:map[string]*QuizSession{
+  "stale":{ID:"stale",UpdatedAt:time.Now().Add(-sessionTTL-time.Minute)},
+ }}
+ defer func(){store=previous}()
+ rec:=httptest.NewRecorder()
+ router().ServeHTTP(rec,httptest.NewRequest(http.MethodPost,"/api/v1/quiz/answer",strings.NewReader(`{"session_id":"stale","item_id":"any","correct":true}`)))
+ if rec.Code!=http.StatusGone {t.Fatalf("status=%d, want 410: %s",rec.Code,rec.Body.String())}
+ if !strings.Contains(rec.Body.String(),"session_expired") {t.Errorf("missing expiration error: %s",rec.Body.String())}
+ if got:=store.ActiveCount();got!=0 {t.Errorf("expired session remains in store: %d",got)}
 }
