@@ -275,13 +275,28 @@ type SessionStore struct {
 	sessions map[string]*QuizSession
 }
 
+// sessionTTL bounds the lifetime of inactive in-memory quiz sessions.
+// Expiration is checked lazily so no background goroutine is required.
+const sessionTTL = 24 * time.Hour
+
 var store = &SessionStore{sessions: make(map[string]*QuizSession)}
 
+func sessionExpired(sess *QuizSession, now time.Time) bool {
+	return now.Sub(sess.UpdatedAt) >= sessionTTL
+}
+
 func (s *SessionStore) Get(id string) (*QuizSession, bool) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	sess, ok := s.sessions[id]
-	return sess, ok
+	if !ok {
+		return nil, false
+	}
+	if sessionExpired(sess, time.Now()) {
+		delete(s.sessions, id)
+		return nil, false
+	}
+	return sess, true
 }
 
 func (s *SessionStore) Set(sess *QuizSession) {
@@ -291,8 +306,14 @@ func (s *SessionStore) Set(sess *QuizSession) {
 }
 
 func (s *SessionStore) ActiveCount() int {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now()
+	for id, sess := range s.sessions {
+		if sessionExpired(sess, now) {
+			delete(s.sessions, id)
+		}
+	}
 	return len(s.sessions)
 }
 
@@ -980,6 +1001,12 @@ func handleQuizAnswer(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		store.mu.Unlock()
 		writeError(w, http.StatusNotFound, "session_not_found", "セッションが見つかりません")
+		return
+	}
+	if sessionExpired(sess, time.Now()) {
+		delete(store.sessions, req.SessionID)
+		store.mu.Unlock()
+		writeError(w, http.StatusGone, "session_expired", "セッションの有効期限が切れました")
 		return
 	}
 	if sess.Finished {
