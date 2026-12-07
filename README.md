@@ -245,6 +245,5 @@ External dependencies are intentionally minimal. Five of the seven services use 
 MIT License — see [LICENSE](./LICENSE) for details.
 
 ---
-
-*Built as a portfolio targeting the Japanese software engineering market.*  
-*Published on [Zenn.dev](https://zenn.dev/jian_wang) · [Qiita](https://qiita.com/wjdartmouth) · [GitHub](https://github.com/wjdartmouth)*
+ 
+*Published on [GitHub](https://github.com/wjdartmouth)*
