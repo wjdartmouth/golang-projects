@@ -1338,6 +1338,25 @@ func main() {
 		log.Fatalf("embedded data check failed: %v", err)
 	}
 
+	// Optional checkpoint persistence for single-instance deployments.
+	// For multi-instance or strict durability, use a transactional database.
+	if snapshotPath := os.Getenv("JLPT_SESSION_SNAPSHOT"); snapshotPath != "" {
+		if err := store.LoadSnapshot(snapshotPath); err != nil {
+			if !os.IsNotExist(err) {
+				log.Fatalf("cannot restore JLPT sessions: %v", err)
+			}
+		}
+		go func() {
+			ticker := time.NewTicker(30 * time.Second)
+			defer ticker.Stop()
+			for range ticker.C {
+				if err := store.SaveSnapshot(snapshotPath); err != nil {
+					log.Printf("JLPT session checkpoint failed: %v", err)
+				}
+			}
+		}()
+	}
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8083"
