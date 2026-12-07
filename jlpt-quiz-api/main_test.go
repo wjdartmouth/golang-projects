@@ -7,6 +7,7 @@ import (
  "strings"
  "testing"
  "time"
+ "sync"
 )
 
 func TestNormalizeLevel(t *testing.T) {
@@ -165,4 +166,44 @@ func TestExpiredQuizAnswerReturnsGone(t *testing.T) {
  if rec.Code!=http.StatusGone {t.Fatalf("status=%d, want 410: %s",rec.Code,rec.Body.String())}
  if !strings.Contains(rec.Body.String(),"session_expired") {t.Errorf("missing expiration error: %s",rec.Body.String())}
  if got:=store.ActiveCount();got!=0 {t.Errorf("expired session remains in store: %d",got)}
+}
+
+func TestSessionGetReturnsDetachedSnapshot(t *testing.T) {
+ sessions:=&SessionStore{sessions:make(map[string]*QuizSession)}
+ sessions.Set(&QuizSession{
+  ID:"snapshot",UpdatedAt:time.Now(),ItemIDs:[]string{"first"},
+  Misses:[]Miss{{ID:"miss"}},ChoiceKey:map[string]string{"token":"first"},
+ })
+ snapshot,ok:=sessions.Get("snapshot")
+ if !ok {t.Fatal("session not found")}
+ snapshot.Score=999
+ snapshot.ItemIDs[0]="changed"
+ snapshot.Misses[0].ID="changed"
+ snapshot.ChoiceKey["token"]="changed"
+ original,ok:=sessions.Get("snapshot")
+ if !ok||original.Score!=0||original.ItemIDs[0]!="first"||
+  original.Misses[0].ID!="miss"||original.ChoiceKey["token"]!="first" {
+  t.Fatalf("session was mutated through snapshot: %+v",original)
+ }
+}
+
+func TestSessionConcurrentSnapshotsAndCounts(t *testing.T) {
+ sessions:=&SessionStore{sessions:make(map[string]*QuizSession)}
+ sessions.Set(&QuizSession{ID:"concurrent",UpdatedAt:time.Now(),ItemIDs:[]string{"a"}})
+ var wg sync.WaitGroup
+ for i:=0;i<12;i++ {
+  wg.Add(1)
+  go func() {
+   defer wg.Done()
+   for j:=0;j<100;j++ {
+    snapshot,ok:=sessions.Get("concurrent")
+    if !ok {t.Error("missing concurrent session");return}
+    snapshot.Score++
+    if got:=sessions.ActiveCount();got!=1 {t.Errorf("active count=%d",got);return}
+   }
+  }()
+ }
+ wg.Wait()
+ snapshot,_:=sessions.Get("concurrent")
+ if snapshot.Score!=0 {t.Fatalf("concurrent snapshots mutated stored score: %d",snapshot.Score)}
 }

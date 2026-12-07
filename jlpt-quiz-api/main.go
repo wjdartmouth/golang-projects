@@ -296,7 +296,18 @@ func (s *SessionStore) Get(id string) (*QuizSession, bool) {
 		delete(s.sessions, id)
 		return nil, false
 	}
-	return sess, true
+	// Return a detached snapshot: callers must never read mutable session state
+	// after the store lock has been released.
+	copySession := *sess
+	copySession.ItemIDs = append([]string(nil), sess.ItemIDs...)
+	copySession.Misses = append([]Miss(nil), sess.Misses...)
+	if sess.ChoiceKey != nil {
+		copySession.ChoiceKey = make(map[string]string, len(sess.ChoiceKey))
+		for key, value := range sess.ChoiceKey {
+			copySession.ChoiceKey[key] = value
+		}
+	}
+	return &copySession, true
 }
 
 func (s *SessionStore) Set(sess *QuizSession) {
@@ -972,6 +983,7 @@ func handleQuizStart(w http.ResponseWriter, r *http.Request) {
 		StartedAt: time.Now(),
 		UpdatedAt: time.Now(),
 	}
+	firstQuestion := buildQuestion(sess)
 	store.Set(sess)
 
 	writeJSON(w, http.StatusCreated, map[string]interface{}{
@@ -980,7 +992,7 @@ func handleQuizStart(w http.ResponseWriter, r *http.Request) {
 		"kind":           sess.Kind,
 		"mode":           sess.Mode,
 		"total":          sess.Total,
-		"first_question": buildQuestion(sess),
+		"first_question": firstQuestion,
 	})
 }
 
@@ -1132,16 +1144,28 @@ func handleQuizSummary(w http.ResponseWriter, r *http.Request, id string) {
 }
 
 func handleQuizCurrent(w http.ResponseWriter, r *http.Request, id string) {
-	sess, ok := store.Get(id)
+	store.mu.Lock()
+	sess, ok := store.sessions[id]
 	if !ok {
+		store.mu.Unlock()
 		writeError(w, http.StatusNotFound, "session_not_found", "セッションが見つかりません")
 		return
 	}
+	if sessionExpired(sess, time.Now()) {
+		delete(store.sessions, id)
+		store.mu.Unlock()
+		writeError(w, http.StatusGone, "session_expired", "セッションの有効期限が切れました")
+		return
+	}
 	if sess.Finished {
+		store.mu.Unlock()
 		writeError(w, http.StatusGone, "session_finished", "クイズは終了しています。/summary を呼び出してください")
 		return
 	}
-	writeJSON(w, http.StatusOK, buildQuestion(sess))
+	// Question generation refreshes ChoiceKey, so serialize it with answers.
+	question := buildQuestion(sess)
+	store.mu.Unlock()
+	writeJSON(w, http.StatusOK, question)
 }
 
 func countsByLevel() []map[string]interface{} {
