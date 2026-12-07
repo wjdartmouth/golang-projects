@@ -8,6 +8,7 @@ import (
  "testing"
  "time"
  "sync"
+ "reflect"
 )
 
 func TestNormalizeLevel(t *testing.T) {
@@ -206,4 +207,57 @@ func TestSessionConcurrentSnapshotsAndCounts(t *testing.T) {
  wg.Wait()
  snapshot,_:=sessions.Get("concurrent")
  if snapshot.Score!=0 {t.Fatalf("concurrent snapshots mutated stored score: %d",snapshot.Score)}
+}
+
+func TestCurrentQuestionIsStableAcrossRetries(t *testing.T) {
+ loadData()
+ previous:=store
+ store=&SessionStore{sessions:make(map[string]*QuizSession)}
+ defer func(){store=previous}()
+ h:=router()
+ call:=func(method,path,body string)(int,[]byte) {
+  t.Helper()
+  rec:=httptest.NewRecorder()
+  h.ServeHTTP(rec,httptest.NewRequest(method,path,strings.NewReader(body)))
+  return rec.Code,rec.Body.Bytes()
+ }
+ status,body:=call(http.MethodPost,"/api/v1/quiz/start",`{"level":"N5","kind":"vocab","mode":"kanji_to_meaning","count":2}`)
+ if status!=http.StatusCreated {t.Fatalf("start: %d %s",status,body)}
+ var start struct {
+  SessionID string `json:"session_id"`
+  FirstQuestion QuizQuestion `json:"first_question"`
+ }
+ if err:=json.Unmarshal(body,&start);err!=nil {t.Fatal(err)}
+ path:="/api/v1/quiz/"+start.SessionID
+ for i:=0;i<3;i++ {
+  status,body=call(http.MethodGet,path,"")
+  if status!=http.StatusOK {t.Fatalf("GET %d: %d %s",i,status,body)}
+  var q QuizQuestion
+  if err:=json.Unmarshal(body,&q);err!=nil {t.Fatal(err)}
+  if q.ItemID!=start.FirstQuestion.ItemID||!reflect.DeepEqual(q.Choices,start.FirstQuestion.Choices) {
+   t.Fatalf("GET %d changed first question tokens",i)
+  }
+ }
+ // An invalid choice must not rotate the active tokens.
+ answer,_:=json.Marshal(map[string]interface{}{"session_id":start.SessionID,"item_id":start.FirstQuestion.ItemID,"choice_id":"invalid"})
+ status,_=call(http.MethodPost,"/api/v1/quiz/answer",string(answer))
+ if status!=http.StatusBadRequest {t.Fatalf("invalid choice status=%d",status)}
+ _,body=call(http.MethodGet,path,"")
+ var retry QuizQuestion
+ if err:=json.Unmarshal(body,&retry);err!=nil {t.Fatal(err)}
+ if !reflect.DeepEqual(retry.Choices,start.FirstQuestion.Choices) {t.Fatal("invalid answer rotated tokens")}
+ // A valid choice advances to a new cached question.
+ if len(retry.Choices)==0 {t.Fatal("no choices returned")}
+ answer,_=json.Marshal(map[string]interface{}{"session_id":start.SessionID,"item_id":retry.ItemID,"choice_id":retry.Choices[0].ID})
+ status,body=call(http.MethodPost,"/api/v1/quiz/answer",string(answer))
+ if status!=http.StatusOK {t.Fatalf("answer: %d %s",status,body)}
+ var result AnswerResult
+ if err:=json.Unmarshal(body,&result);err!=nil {t.Fatal(err)}
+ if result.NextQuestion==nil {t.Fatal("missing next question")}
+ _,body=call(http.MethodGet,path,"")
+ var next QuizQuestion
+ if err:=json.Unmarshal(body,&next);err!=nil {t.Fatal(err)}
+ if !reflect.DeepEqual(next.Choices,result.NextQuestion.Choices)||next.ItemID!=result.NextQuestion.ItemID {
+  t.Fatal("next question changed between answer and GET")
+ }
 }

@@ -182,6 +182,7 @@ type QuizSession struct {
 	StreakCount int
 	BestStreak  int
 	ChoiceKey   map[string]string // opaque choice token → item id (current question)
+	CurrentQuestion *QuizQuestion // cached response for the current item
 }
 
 type QuizQuestion struct {
@@ -301,6 +302,7 @@ func (s *SessionStore) Get(id string) (*QuizSession, bool) {
 	copySession := *sess
 	copySession.ItemIDs = append([]string(nil), sess.ItemIDs...)
 	copySession.Misses = append([]Miss(nil), sess.Misses...)
+	copySession.CurrentQuestion = cloneQuestion(sess.CurrentQuestion)
 	if sess.ChoiceKey != nil {
 		copySession.ChoiceKey = make(map[string]string, len(sess.ChoiceKey))
 		for key, value := range sess.ChoiceKey {
@@ -496,6 +498,25 @@ func vocabPoolForMode(level JLPTLevel, mode QuizMode) []Vocab {
 		}
 	}
 	return pool
+}
+
+// cloneQuestion detaches cached choices from mutable session state.
+func cloneQuestion(q *QuizQuestion) *QuizQuestion {
+	if q == nil {
+		return nil
+	}
+	copyQuestion := *q
+	copyQuestion.Choices = append([]Choice(nil), q.Choices...)
+	return &copyQuestion
+}
+
+// currentQuestion must be called while the session is exclusively owned or
+// while store.mu is held. Repeated reads return the same choice tokens.
+func currentQuestion(sess *QuizSession) *QuizQuestion {
+	if sess.CurrentQuestion == nil {
+		sess.CurrentQuestion = buildQuestion(sess)
+	}
+	return cloneQuestion(sess.CurrentQuestion)
 }
 
 func buildQuestion(sess *QuizSession) *QuizQuestion {
@@ -983,7 +1004,7 @@ func handleQuizStart(w http.ResponseWriter, r *http.Request) {
 		StartedAt: time.Now(),
 		UpdatedAt: time.Now(),
 	}
-	firstQuestion := buildQuestion(sess)
+	firstQuestion := currentQuestion(sess)
 	store.Set(sess)
 
 	writeJSON(w, http.StatusCreated, map[string]interface{}{
@@ -1075,6 +1096,7 @@ func handleQuizAnswer(w http.ResponseWriter, r *http.Request) {
 		sess.Misses = append(sess.Misses, missFor(sess, itemID))
 	}
 	sess.CurrentIdx++
+	sess.CurrentQuestion = nil // invalidate only after accepting an answer
 	sess.UpdatedAt = time.Now()
 	finished := sess.CurrentIdx >= sess.Total
 	sess.Finished = finished
@@ -1100,7 +1122,7 @@ func handleQuizAnswer(w http.ResponseWriter, r *http.Request) {
 		result.ExampleEn = ex.En
 	}
 	if !finished {
-		result.NextQuestion = buildQuestion(sess)
+		result.NextQuestion = currentQuestion(sess)
 	}
 	store.mu.Unlock()
 
@@ -1162,8 +1184,8 @@ func handleQuizCurrent(w http.ResponseWriter, r *http.Request, id string) {
 		writeError(w, http.StatusGone, "session_finished", "クイズは終了しています。/summary を呼び出してください")
 		return
 	}
-	// Question generation refreshes ChoiceKey, so serialize it with answers.
-	question := buildQuestion(sess)
+	// Cached questions retain stable choice tokens across retries.
+	question := currentQuestion(sess)
 	store.mu.Unlock()
 	writeJSON(w, http.StatusOK, question)
 }
