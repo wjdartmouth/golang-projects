@@ -21,3 +21,12 @@ psql -d jlpt_quiz_dev -c '\d+ jlpt_quiz_sessions'
 ## Next increment
 
 Add a PostgreSQL adapter behind a session repository interface, transactional answer updates with revision conflicts, Docker-based integration tests, and a safe migration path from snapshot files. Do not switch production persistence until tests and rollback are verified.
+
+
+## Sprint 12B — SQL repository adapter
+
+`postgres_sessions.go` now provides an opt-in `database/sql` adapter with `Insert`, `Load`, revision-checked `UpdateCAS`, and `DeleteExpired`. An update using a stale revision returns `ErrSessionConflict`.
+
+**Not wired to HTTP handlers.** The application continues using in-memory sessions and optional JSON snapshots. A PostgreSQL driver, disposable database integration tests, and handler migration are still required. No production data or configuration is modified. Do not run snapshot and PostgreSQL writers for the same sessions without a migration strategy.
+
+Run `go test ./...` and `go vet ./...` from `jlpt-quiz-api` to check compilation. These tests do not establish database integration correctness.
