@@ -15,7 +15,7 @@ BEGIN
  UPDATE jlpt_quiz_sessions SET revision=revision+1
  WHERE session_id='__jlpt_sql_test__' AND revision=0 AND expires_at>now();
  IF FOUND THEN RAISE EXCEPTION 'stale CAS unexpectedly succeeded'; END IF;
- UPDATE jlpt_quiz_sessions SET expires_at=now()-interval '1 second'
+ UPDATE jlpt_quiz_sessions SET updated_at=now()-interval '2 hours', expires_at=now()-interval '1 hour'
  WHERE session_id='__jlpt_sql_test__';
  UPDATE jlpt_quiz_sessions SET revision=revision+1
  WHERE session_id='__jlpt_sql_test__' AND revision=1 AND expires_at>now();
