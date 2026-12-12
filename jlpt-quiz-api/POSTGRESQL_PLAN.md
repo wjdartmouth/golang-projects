@@ -30,3 +30,13 @@ Add a PostgreSQL adapter behind a session repository interface, transactional an
 **Not wired to HTTP handlers.** The application continues using in-memory sessions and optional JSON snapshots. A PostgreSQL driver, disposable database integration tests, and handler migration are still required. No production data or configuration is modified. Do not run snapshot and PostgreSQL writers for the same sessions without a migration strategy.
 
 Run `go test ./...` and `go vet ./...` from `jlpt-quiz-api` to check compilation. These tests do not establish database integration correctness.
+
+## Sprint 12D — opt-in adapter integration test
+
+Use a disposable PostgreSQL database only. Apply migration 001 with psql, then run from the JLPT module:
+
+```sh
+TEST_DATABASE_URL='postgres://localhost/jlpt_quiz_test?sslmode=disable' bash scripts/test-postgres.sh
+```
+
+The script pins lib/pq v1.10.9 in a temporary module file, leaving normal builds stdlib-only. It requires network access or a cached driver, Go with race-detector support, and a running migrated database. The test exercises actual adapter calls, two concurrent writers, expiry and cleanup. It is not automatically executed by normal CI. Never use a shared or production database: cleanup deletes expired rows. No HTTP handler wiring is changed.
