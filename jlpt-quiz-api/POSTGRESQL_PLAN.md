@@ -40,3 +40,7 @@ TEST_DATABASE_URL='postgres://localhost/jlpt_quiz_test?sslmode=disable' bash scr
 ```
 
 The script pins lib/pq v1.10.9 in a temporary module file, leaving normal builds stdlib-only. It requires network access or a cached driver, Go with race-detector support, and a running migrated database. The test exercises actual adapter calls, two concurrent writers, expiry and cleanup. It is not automatically executed by normal CI. Never use a shared or production database: cleanup deletes expired rows. No HTTP handler wiring is changed.
+
+## Sprint 12E — disposable Docker runner
+
+From the JLPT module, run `bash scripts/test-postgres-docker.sh`. Requires a local Docker daemon, Go with race-detector support, and access to the PostgreSQL 16 image and pinned Go driver (or cached copies). The runner creates a fresh database on an automatically assigned loopback port, applies schema 001, runs the SQL regression and live adapter tests, then removes its container and anonymous volumes. Migration 002 is a parameterized example, not executable DDL. No existing database URL is used. Do not expose the test container publicly. Live execution remains to be verified before handler migration.
