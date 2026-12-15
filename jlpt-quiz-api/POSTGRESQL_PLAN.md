@@ -44,3 +44,7 @@ The script pins lib/pq v1.10.9 in a temporary module file, leaving normal builds
 ## Sprint 12E — disposable Docker runner
 
 From the JLPT module, run `bash scripts/test-postgres-docker.sh`. Requires a local Docker daemon, Go with race-detector support, and access to the PostgreSQL 16 image and pinned Go driver (or cached copies). The runner creates a fresh database on an automatically assigned loopback port, applies schema 001, runs the SQL regression and live adapter tests, then removes its container and anonymous volumes. Migration 002 is a parameterized example, not executable DDL. No existing database URL is used. Do not expose the test container publicly. Live execution remains to be verified before handler migration.
+
+## Sprint 12F — targeted live integration CI
+
+The JLPT PostgreSQL integration workflow runs the disposable Docker runner on JLPT-related pull requests or manual dispatch. It does not use production credentials or modify runtime persistence. Require a successful integration job before proceeding with handler wiring. Standard Go verification remains separate.
