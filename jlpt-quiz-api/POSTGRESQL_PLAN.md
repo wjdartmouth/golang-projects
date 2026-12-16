@@ -48,3 +48,7 @@ From the JLPT module, run `bash scripts/test-postgres-docker.sh`. Requires a loc
 ## Sprint 12F — targeted live integration CI
 
 The JLPT PostgreSQL integration workflow runs the disposable Docker runner on JLPT-related pull requests or manual dispatch. It does not use production credentials or modify runtime persistence. Require a successful integration job before proceeding with handler wiring. Standard Go verification remains separate.
+
+## Sprint 12G — handler persistence boundary
+
+Introduce the SessionRepository interface and a single-attempt load/mutate/CAS helper with unit tests. Conflicts propagate without retrying an answer. HTTP handlers and startup remain unchanged. Next: extract answer mutation logic and integrate a feature-flagged backend only after contract and handler tests pass. No database or snapshot migration is performed.
