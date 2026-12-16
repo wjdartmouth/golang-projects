@@ -1,0 +1,21 @@
+name: JLPT PostgreSQL integration
+on:
+  pull_request:
+    paths:
+      - 'jlpt-quiz-api/**'
+      - '.github/workflows/jlpt-postgres.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.x'
+          cache: false
+      - name: SQL and live adapter regression
+        run: bash jlpt-quiz-api/scripts/test-postgres-docker.sh
