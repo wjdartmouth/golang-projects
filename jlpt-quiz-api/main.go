@@ -1042,90 +1042,12 @@ func handleQuizAnswer(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusGone, "session_expired", "セッションの有効期限が切れました")
 		return
 	}
-	if sess.Finished {
-		store.mu.Unlock()
-		writeError(w, http.StatusConflict, "session_finished", "このセッションは既に終了しています")
-		return
-	}
-
-	itemID := req.ItemID
-	if itemID == "" {
-		itemID = req.WordID
-	}
-	if sess.CurrentIdx >= len(sess.ItemIDs) || sess.ItemIDs[sess.CurrentIdx] != itemID {
-		store.mu.Unlock()
-		writeError(w, http.StatusBadRequest, "item_mismatch", "この問題の item_id が一致しません")
-		return
-	}
-
-	var isCorrect bool
-	var correctTok string
-	for tok, real := range sess.ChoiceKey {
-		if real == itemID {
-			correctTok = tok
-			break
-		}
-	}
-	if sess.Mode == ModeFlashcard {
-		if req.Correct == nil {
-			store.mu.Unlock()
-			writeError(w, http.StatusBadRequest, "missing_correct", "フラッシュカードモードでは correct フィールドが必要です")
-			return
-		}
-		isCorrect = *req.Correct
-	} else {
-		real, ok := sess.ChoiceKey[req.ChoiceID]
-		if !ok || req.ChoiceID == "" {
-			store.mu.Unlock()
-			writeError(w, http.StatusBadRequest, "invalid_choice", "選択肢が無効です")
-			return
-		}
-		isCorrect = real == itemID
-	}
-
-	if isCorrect {
-		sess.Correct++
-		sess.StreakCount++
-		if sess.StreakCount > sess.BestStreak {
-			sess.BestStreak = sess.StreakCount
-		}
-		sess.Score += scoreForAnswer(true, sess.StreakCount)
-	} else {
-		sess.Wrong++
-		sess.StreakCount = 0
-		sess.Misses = append(sess.Misses, missFor(sess, itemID))
-	}
-	sess.CurrentIdx++
-	sess.CurrentQuestion = nil // invalidate only after accepting an answer
-	sess.UpdatedAt = time.Now()
-	finished := sess.CurrentIdx >= sess.Total
-	sess.Finished = finished
-
-	answer, sub, explanation, formation, notes, ex := revealFor(sess, itemID)
-	result := AnswerResult{
-		Correct:         isCorrect,
-		CorrectAnswer:   answer,
-		CorrectSub:      sub,
-		Explanation:     explanation,
-		Formation:       formation,
-		Notes:           notes,
-		Score:           sess.Score,
-		CorrectCount:    sess.Correct,
-		WrongCount:      sess.Wrong,
-		Streak:          sess.StreakCount,
-		SessionFinished: finished,
-		CorrectChoiceID: correctTok,
-	}
-	if ex != nil {
-		result.ExampleJa = ex.Ja
-		result.ExampleFurigana = ex.Furigana
-		result.ExampleEn = ex.En
-	}
-	if !finished {
-		result.NextQuestion = currentQuestion(sess)
-	}
+	result, failure := applyQuizAnswer(sess, req)
 	store.mu.Unlock()
-
+	if failure != nil {
+		writeError(w, failure.status, failure.code, failure.message)
+		return
+	}
 	writeJSON(w, http.StatusOK, result)
 }
 
