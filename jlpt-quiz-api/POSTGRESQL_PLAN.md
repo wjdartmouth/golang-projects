@@ -52,3 +52,7 @@ The JLPT PostgreSQL integration workflow runs the disposable Docker runner on JL
 ## Sprint 12G — handler persistence boundary
 
 Introduce the SessionRepository interface and a single-attempt load/mutate/CAS helper with unit tests. Conflicts propagate without retrying an answer. HTTP handlers and startup remain unchanged. Next: extract answer mutation logic and integrate a feature-flagged backend only after contract and handler tests pass. No database or snapshot migration is performed.
+
+## Sprint 12H — answer mutation extraction
+
+The in-memory handler retains its lock, expiry checks and response mapping. Answer validation and progression now live in applyQuizAnswer, which requires exclusive ownership of a session. Regression tests cover rejected answers leaving state unchanged. Existing handler tests remain the success-path regression suite. No backend switch or migration.
