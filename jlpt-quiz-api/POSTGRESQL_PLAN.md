@@ -56,3 +56,7 @@ Introduce the SessionRepository interface and a single-attempt load/mutate/CAS h
 ## Sprint 12H — answer mutation extraction
 
 The in-memory handler retains its lock, expiry checks and response mapping. Answer validation and progression now live in applyQuizAnswer, which requires exclusive ownership of a session. Regression tests cover rejected answers leaving state unchanged. Existing handler tests remain the success-path regression suite. No backend switch or migration.
+
+## Sprint 12I.1 — repository-backed answer service
+
+Compose the existing CAS helper and answer mutation into an opt-in service. Map missing rows, revision conflicts and storage failures to safe HTTP errors; never return an accepted answer before commit. The SQL adapter cannot distinguish expired from absent rows. Runtime routing remains unchanged until start/current/summary and backend configuration are implemented together. No migration or driver activation.
