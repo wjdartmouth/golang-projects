@@ -60,3 +60,7 @@ The in-memory handler retains its lock, expiry checks and response mapping. Answ
 ## Sprint 12I.1 — repository-backed answer service
 
 Compose the existing CAS helper and answer mutation into an opt-in service. Map missing rows, revision conflicts and storage failures to safe HTTP errors; never return an accepted answer before commit. The SQL adapter cannot distinguish expired from absent rows. Runtime routing remains unchanged until start/current/summary and backend configuration are implemented together. No migration or driver activation.
+
+## Sprint 12I.2 — repository lifecycle services
+
+Add start/current/summary service functions and share summary formatting with the existing HTTP handler. Start requires an initialized cached question and returns only after insert. Reads never regenerate choice tokens or write revisions. Missing and expired SQL rows remain indistinguishable; missing cached questions fail closed. Runtime routing and default backend remain unchanged. Next: explicit backend configuration and endpoint wiring.

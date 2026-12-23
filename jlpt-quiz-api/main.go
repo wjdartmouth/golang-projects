@@ -1057,34 +1057,7 @@ func handleQuizSummary(w http.ResponseWriter, r *http.Request, id string) {
 		writeError(w, http.StatusNotFound, "session_not_found", "セッションが見つかりません")
 		return
 	}
-	accuracy := 0.0
-	if sess.Total > 0 {
-		accuracy = float64(sess.Correct) / float64(sess.Total) * 100
-	}
-	summary := SessionSummary{
-		SessionID:  sess.ID,
-		Level:      sess.Level,
-		Kind:       sess.Kind,
-		Mode:       sess.Mode,
-		Total:      sess.Total,
-		Correct:    sess.Correct,
-		Wrong:      sess.Wrong,
-		Score:      sess.Score,
-		Accuracy:   accuracy,
-		BestStreak: sess.BestStreak,
-		Duration:   time.Since(sess.StartedAt).Round(time.Second).String(),
-		Grade:      gradeSession(sess),
-		Misses:     sess.Misses,
-		StartedAt:  sess.StartedAt,
-	}
-	if sess.Kind == KindVocab {
-		for _, m := range sess.Misses {
-			if w, ok := vocabByID[m.ID]; ok {
-				summary.WrongWords = append(summary.WrongWords, w)
-			}
-		}
-	}
-	writeJSON(w, http.StatusOK, summary)
+	writeJSON(w, http.StatusOK, summarizeSession(sess))
 }
 
 func handleQuizCurrent(w http.ResponseWriter, r *http.Request, id string) {
