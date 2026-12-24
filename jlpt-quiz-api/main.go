@@ -1005,6 +1005,11 @@ func handleQuizStart(w http.ResponseWriter, r *http.Request) {
 		UpdatedAt: time.Now(),
 	}
 	firstQuestion := currentQuestion(sess)
+	if activeRepository != nil {
+		result, failure := repositoryStart(r.Context(), activeRepository, sess)
+		writeRepositoryResponse(w, http.StatusCreated, result, failure)
+		return
+	}
 	store.Set(sess)
 
 	writeJSON(w, http.StatusCreated, map[string]interface{}{
@@ -1029,6 +1034,11 @@ func handleQuizAnswer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if activeRepository != nil {
+		result, failure := repositoryAnswer(r.Context(), activeRepository, req)
+		writeRepositoryResponse(w, http.StatusOK, result, failure)
+		return
+	}
 	store.mu.Lock()
 	sess, ok := store.sessions[req.SessionID]
 	if !ok {
@@ -1052,6 +1062,11 @@ func handleQuizAnswer(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleQuizSummary(w http.ResponseWriter, r *http.Request, id string) {
+	if activeRepository != nil {
+		result, failure := repositorySummary(r.Context(), activeRepository, id)
+		writeRepositoryResponse(w, http.StatusOK, result, failure)
+		return
+	}
 	sess, ok := store.Get(id)
 	if !ok {
 		writeError(w, http.StatusNotFound, "session_not_found", "セッションが見つかりません")
@@ -1061,6 +1076,11 @@ func handleQuizSummary(w http.ResponseWriter, r *http.Request, id string) {
 }
 
 func handleQuizCurrent(w http.ResponseWriter, r *http.Request, id string) {
+	if activeRepository != nil {
+		result, failure := repositoryCurrent(r.Context(), activeRepository, id)
+		writeRepositoryResponse(w, http.StatusOK, result, failure)
+		return
+	}
 	store.mu.Lock()
 	sess, ok := store.sessions[id]
 	if !ok {
@@ -1228,6 +1248,10 @@ func router() http.Handler {
 func main() {
 	rand.Seed(time.Now().UnixNano())
 	loadData()
+	repo, closeDB, err := configureSessionBackend(os.Getenv("JLPT_SESSION_BACKEND"), os.Getenv("JLPT_DATABASE_URL"), os.Getenv("JLPT_SESSION_SNAPSHOT"))
+	if err != nil { log.Fatal(err) }
+	defer closeDB()
+	activeRepository = repo
 
 	if _, err := fs.Stat(dataFS, "data/vocab/n5.json"); err != nil {
 		log.Fatalf("embedded data check failed: %v", err)
