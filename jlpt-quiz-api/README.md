@@ -180,7 +180,7 @@ curl -s -X POST http://localhost:8083/api/v1/quiz/answer \
 | 5連続正解 | +30（×3） |
 | 不正解 | 0（連続リセット） |
 
-成績: S（95%） / A（80%） / B（65%） / C（50%） / D（50%未満）。既定ではセッションはプロセス内メモリに保存されます。`JLPT_SESSION_BACKEND=postgres` のときは PostgreSQL に保存され、プロセス再起動後も残ります。
+成績: S（95%） / A（80%） / B（65%） / C（50%） / D（50%未満）。既定ではセッションはプロセス内メモリに保存されます。`JLPT_SESSION_SNAPSHOT` を設定すると単一プロセスの JSON チェックポイントになります。`JLPT_SESSION_BACKEND=postgres` のときは PostgreSQL に保存され、プロセス再起動後も残ります。期限切れセッションの読み取りは HTTP 410 です。
 
 ---
 
@@ -188,19 +188,27 @@ curl -s -X POST http://localhost:8083/api/v1/quiz/answer \
 
 ```
 jlpt-quiz-api/
-├── main.go                 # HTTP サーバー・クイズエンジン
-├── demo.html               # 単一ファイルのデモ UI（/ で配信）
+├── main.go                      # HTTP サーバー・クイズエンジン
+├── demo.html                    # 単一ファイルのデモ UI（/ で配信）
 ├── data/
-│   ├── NOTICE.md           # CC BY-SA 帰属
+│   ├── NOTICE.md                # CC BY-SA 帰属
 │   ├── vocab/n5.json … n1.json
 │   ├── kanji/n5.json … n1.json
 │   └── grammar/n5.json … n1.json
+├── session_repository.go        # メモリ / PostgreSQL 共通の保存口
+├── session_snapshot.go          # 任意の JSON チェックポイント
+├── backend.go                   # セッションバックエンド選択
+├── backend_postgres.go          # -tags postgres のドライバ
+├── backend_nopostgres.go        # 既定ビルドでは postgres を拒否
+├── postgres_sessions.go         # SQL アダプタ
 ├── scripts/refresh-openjlpt.sh
 ├── scripts/test-postgres.sh
+├── scripts/test-postgres-docker.sh
 ├── migrations/001_sessions.sql
 ├── SESSION_PERSISTENCE.md
 ├── POSTGRESQL_PLAN.md
 ├── go.mod
+├── go.sum
 ├── Dockerfile
 └── README.md
 ```

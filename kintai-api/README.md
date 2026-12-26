@@ -2,19 +2,19 @@
 
 労働基準法に準拠した勤怠管理・残業計算・有給休暇管理のGoマイクロサービスです。打刻・月次サマリー・36協定アラートを提供します。
 
-> A zero-dependency Go REST API for Japanese employee attendance management — clock-in/out, 労基法-compliant overtime calculation, 有給休暇 (paid leave) tracking, and monthly reporting with labor law alerts.
+> A zero-dependency Go REST API for Japanese employee attendance management — clock-in/out, daily overtime beyond 8 hours, 有給休暇 (paid leave) tracking, and monthly reporting with labor law alerts.
 
 ---
 
 ## 特徴 / Features
 
 - ✅ **打刻管理** — 出勤・退勤・休憩開始・終了の打刻API
-- ✅ **残業計算** — 労基法第32条準拠（8時間/40時間超を法定外残業として自動算出）
+- ✅ **残業計算** — 1日8時間を超えた実労働を法定外残業として算出
 - ✅ **深夜残業** — 22:00〜05:00の深夜割増（1.35倍）を自動計算
 - ✅ **有給休暇** — 労基法第39条準拠の付与日数計算・申請・承認ワークフロー
 - ✅ **月次サマリー** — 出勤日数・残業時間・賃金概算・労務アラートを一括出力
-- ✅ **36協定アラート** — 月45時間超・年360時間超の警告
-- ✅ **インタラクティブダッシュボード** — `dashboard.html` でブラウザ上でデモ可能
+- ✅ **36協定アラート** — 月45時間超の警告
+- ✅ **インタラクティブダッシュボード** — `dashboard.html` は埋め込みサンプルのスタンドアロンデモ
 - ✅ **ゼロ外部依存** — 標準ライブラリのみ
 
 ---
@@ -27,7 +27,7 @@ cd golang-projects/kintai-api
 go run .
 # → http://localhost:8084
 
-# ダッシュボードを開く
+# ダッシュボードを開く（埋め込みサンプルのモック UI）
 open dashboard.html
 ```
 
@@ -39,11 +39,11 @@ open dashboard.html
 
 | 条文 | 内容 | 実装 |
 |------|------|------|
-| 労基法第32条 | 法定労働時間 8h/日、40h/週 | 超過分を自動計算 |
+| 労基法第32条 | 法定労働時間 8h/日、40h/週 | 日次の 8h 超過分を残業として算出。週 40h は統計 JSON に定数として出す |
 | 労基法第34条 | 休憩時間（6h超→45分、8h超→60分） | 自動付与 |
 | 労基法第37条 | 残業割増率 1.25倍、深夜 1.35倍 | 給与計算に反映 |
 | 労基法第39条 | 年次有給休暇の付与日数 | 勤続年数から自動算出 |
-| 36協定目安 | 月45時間・年360時間 | アラート自動生成 |
+| 36協定目安 | 月45時間 | 月次残業が 45h に近づく／超えるとアラート |
 
 ---
 

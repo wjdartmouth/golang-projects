@@ -28,7 +28,7 @@ Yahoo! Japan、楽天市場、Amazon.co.jp、メルカリの価格を自動監�
 - ✅ **丁寧なクロール** — User-Agentローテーション・ランダムディレイ・429対応
 - ✅ **REST API** — JSON
 - ✅ **CLIモード** — `price-tracker scrape -platform rakuten <URL>`
-- ✅ **インタラクティブダッシュボード** — `dashboard.html`
+- ✅ **インタラクティブダッシュボード** — `dashboard.html` は埋め込みサンプルのスタンドアロンデモ
 
 ---
 
@@ -44,7 +44,7 @@ go mod tidy
 # APIサーバー起動（ポート8085）
 go run .
 
-# ダッシュボードを開く
+# ダッシュボードを開く（埋め込みサンプルのモック UI）
 open dashboard.html
 ```
 
@@ -144,8 +144,9 @@ curl -X POST http://localhost:8085/api/v1/products \
 ```
 price-tracker/
 ├── main.go          # スクレイパー・API・CLI・スケジューラー・アラートエンジン
-├── dashboard.html   # インタラクティブダッシュボード
+├── dashboard.html   # スタンドアロンのモック UI
 ├── go.mod           # 依存: golang.org/x/net, golang.org/x/text
+├── go.sum
 └── Dockerfile       # Alpine ベース（ca-certificates, tzdata含む）
 ```
 
