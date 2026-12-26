@@ -30,7 +30,7 @@ go mod tidy
 go run . serve          # → http://localhost:8086
 ```
 
-`go run .` だけでは使い方が表示されます。サーバーを起動するには `serve` サブコマンドが必要です。ブラウザで `demo.html` を開くとインタラクティブデモが利用できます。
+`go run .` だけでは使い方が表示されます。サーバーを起動するには `serve` サブコマンドが必要です。`demo.html` は埋め込み辞書で動くスタンドアロンデモで、ブラウザでファイルを直接開けます。API を試す場合はサーバーを起動してください。
 
 このサービスはポートフォリオ用モノレポ `golang-projects` 内の `furigana/` にあります。モジュールパスは `github.com/wjdartmouth/golang-projects/furigana` です。コードは `package main` の単一ファイルなので、別モジュールとして `import` するのではなく、型をコピーするかこのディレクトリをサービスとして実行してください。
 
@@ -239,6 +239,7 @@ furigana/
 ├── main.go       # ミドルウェア・API・CLI・辞書・ローマ字変換テーブル
 ├── demo.html     # インタラクティブデモ（サーバー不要で動作）
 ├── go.mod        # 依存: golang.org/x/net
+├── go.sum
 └── Dockerfile    # scratch ベース ~5MB
 ```
 
