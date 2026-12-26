@@ -64,3 +64,11 @@ Compose the existing CAS helper and answer mutation into an opt-in service. Map 
 ## Sprint 12I.2 — repository lifecycle services
 
 Add start/current/summary service functions and share summary formatting with the existing HTTP handler. Start requires an initialized cached question and returns only after insert. Reads never regenerate choice tokens or write revisions. Missing and expired SQL rows remain indistinguishable; missing cached questions fail closed. Runtime routing and default backend remain unchanged. Next: explicit backend configuration and endpoint wiring.
+
+## Sprint 12I.3 — opt-in HTTP routing
+
+Route start, answer, current, and summary through the configured repository. Default memory mode is unchanged. PostgreSQL requires `JLPT_SESSION_BACKEND=postgres`, `JLPT_DATABASE_URL`, and a `-tags postgres` build.
+
+## Finish — runnable PostgreSQL backend
+
+The tagged build now registers `github.com/lib/pq`, checks that migration 001 has been applied, and serves the quiz HTTP API from PostgreSQL. Expired SQL sessions return HTTP 410, matching the in-memory API. A background cleanup deletes expired rows. `/health` and `/api/v1/stats` report `session_backend` and `active_sessions`. Live adapter and HTTP tests run from `scripts/test-postgres.sh`. Migrations remain explicit; the process does not apply schema on startup. Default `go run .` and `docker compose up` still use in-memory sessions.

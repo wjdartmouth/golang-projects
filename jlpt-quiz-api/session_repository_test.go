@@ -20,6 +20,7 @@ func (s *repositoryStub) UpdateCAS(_ context.Context,_ *QuizSession, rev int64)(
  return rev+1,s.updateErr
 }
 func (s *repositoryStub) DeleteExpired(context.Context)(int64,error){ return 0,nil }
+func (s *repositoryStub) ActiveCount(context.Context)(int,error){ return 0,nil }
 
 func TestUpdateStoredSession(t *testing.T){
  sentinel:=errors.New("mutation rejected")

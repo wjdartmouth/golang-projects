@@ -2,7 +2,7 @@
 
 [OpenJLPT](https://github.com/evanclan/OpenJLPT) の N5〜N1 データ（単語・漢字・文法）を埋め込んだ Go クイズサービスです。ブラウザで `http://localhost:8083` を開けば、同じプロセスが API とデモ UI を提供します。
 
-> A stdlib-only Go quiz for JLPT N5–N1 vocabulary, kanji, and grammar. Data is adapted from OpenJLPT and embedded in the binary (`go:embed`). Open the server URL to play; no separate `file://` demo is required.
+> A stdlib-first Go quiz for JLPT N5–N1 vocabulary, kanji, and grammar. Data is adapted from OpenJLPT and embedded in the binary (`go:embed`). Default sessions stay in memory. Optional PostgreSQL persistence requires a `-tags postgres` build. Open the server URL to play; no separate `file://` demo is required.
 
 ---
 
@@ -11,9 +11,9 @@
 - ✅ **OpenJLPT データ** — 単語 約 7,811 / 漢字 2,383 / 文法 526（N5〜N1）
 - ✅ **3つの種類** — 単語（vocab）・漢字（kanji）・文法（grammar）
 - ✅ **複数モード** — 下記参照。単語の既存4モードは互換のまま
-- ✅ **セッション採点** — インメモリ、連続正解ボーナス（3連続×2、5連続×3）
+- ✅ **セッション採点** — 連続正解ボーナス（3連続×2、5連続×3）。既定はインメモリ、任意で PostgreSQL
 - ✅ **デモ UI** — サーバーが `/` で `demo.html` を配信（Docker でも同じ URL）
-- ✅ **ゼロ外部依存** — 標準ライブラリのみ（`go:embed`, `net/http`, `encoding/json`）
+- ✅ **標準ライブラリ優先** — 既定ビルドは `go:embed`, `net/http`, `encoding/json` のみ。PostgreSQL 利用時のみ `github.com/lib/pq`
 
 ---
 
@@ -33,10 +33,26 @@ go run .
 | 変数 | デフォルト | 説明 |
 |------|-----------|------|
 | `PORT` | `8083` | リッスンポート。`0.0.0.0` にバインドします |
+| `JLPT_SESSION_SNAPSHOT` | 未設定 | 単一プロセス向け JSON チェックポイント。詳細は [SESSION_PERSISTENCE.md](./SESSION_PERSISTENCE.md) |
+| `JLPT_SESSION_BACKEND` | `memory` | `memory` または `postgres` |
+| `JLPT_DATABASE_URL` | 未設定 | `postgres` バックエンド用 DSN。スナップショットとは併用不可 |
 
 ```bash
 PORT=9090 go run .
 ```
+
+### PostgreSQL（任意）
+
+スキーマは起動時に自動適用しません。先に migration を入れ、`-tags postgres` でビルドします。
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -d jlpt_quiz -f migrations/001_sessions.sql
+JLPT_SESSION_BACKEND=postgres \
+JLPT_DATABASE_URL='postgres://localhost/jlpt_quiz?sslmode=disable' \
+go run -tags postgres .
+```
+
+期限切れセッションは読み取り時に 410 を返し、5 分ごとに削除します。`/health` と `/api/v1/stats` は `session_backend` と `active_sessions` を含みます。
 
 ### Docker
 
@@ -46,7 +62,11 @@ docker run --rm -p 8083:8083 jlpt-quiz-api
 # http://localhost:8083
 ```
 
-リポジトリルートからなら `docker compose up jlpt-quiz-api` でも起動できます。イメージはマルチステージ・`CGO_ENABLED=0` で、データはバイナリに埋め込みます。
+リポジトリルートからなら `docker compose up jlpt-quiz-api` でも起動できます。イメージはマルチステージ・`CGO_ENABLED=0` で、データはバイナリに埋め込みます。PostgreSQL 付きで試す場合は、既定の 8083 サービスと同時に起動しないでください。
+
+```bash
+docker compose --profile jlpt-postgres up jlpt-db jlpt-quiz-postgres
+```
 
 ---
 
@@ -160,7 +180,7 @@ curl -s -X POST http://localhost:8083/api/v1/quiz/answer \
 | 5連続正解 | +30（×3） |
 | 不正解 | 0（連続リセット） |
 
-成績: S（95%） / A（80%） / B（65%） / C（50%） / D（50%未満）。セッションはプロセス内のメモリにだけ保存されます。
+成績: S（95%） / A（80%） / B（65%） / C（50%） / D（50%未満）。既定ではセッションはプロセス内メモリに保存されます。`JLPT_SESSION_BACKEND=postgres` のときは PostgreSQL に保存され、プロセス再起動後も残ります。
 
 ---
 
@@ -176,6 +196,10 @@ jlpt-quiz-api/
 │   ├── kanji/n5.json … n1.json
 │   └── grammar/n5.json … n1.json
 ├── scripts/refresh-openjlpt.sh
+├── scripts/test-postgres.sh
+├── migrations/001_sessions.sql
+├── SESSION_PERSISTENCE.md
+├── POSTGRESQL_PLAN.md
 ├── go.mod
 ├── Dockerfile
 └── README.md

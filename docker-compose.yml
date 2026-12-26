@@ -19,6 +19,32 @@ services:
     ports:
       - "8083:8083"
 
+  jlpt-db:
+    image: postgres:16
+    profiles: ["jlpt-postgres"]
+    environment:
+      POSTGRES_USER: jlpt
+      POSTGRES_PASSWORD: jlpt
+      POSTGRES_DB: jlpt
+    volumes:
+      - ./jlpt-quiz-api/migrations/001_sessions.sql:/docker-entrypoint-initdb.d/001_sessions.sql
+    ports:
+      - "5432:5432"
+
+  jlpt-quiz-postgres:
+    profiles: ["jlpt-postgres"]
+    build:
+      context: ./jlpt-quiz-api
+      args:
+        GO_TAGS: postgres
+    ports:
+      - "8083:8083"
+    environment:
+      JLPT_SESSION_BACKEND: postgres
+      JLPT_DATABASE_URL: postgres://jlpt:jlpt@jlpt-db:5432/jlpt?sslmode=disable
+    depends_on:
+      - jlpt-db
+
   kintai-api:
     build: ./kintai-api
     ports:

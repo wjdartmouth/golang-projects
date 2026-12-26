@@ -37,7 +37,7 @@ microservices platform. Data is in-memory unless noted.
 | 01 | 祝日 API | [holidays-api](./holidays-api/) | 8080 | stdlib | [README](./holidays-api/README.md) |
 | 02 | 請求書 API | [invoice-gen](./invoice-gen/) | 8081 | stdlib | [README](./invoice-gen/README.md) |
 | 03 | 郵便番号 API | [postal-api](./postal-api/) | 8082 | stdlib | [README](./postal-api/README.md) |
-| 04 | JLPT 語彙クイズ | [jlpt-quiz-api](./jlpt-quiz-api/) | 8083 | stdlib | [README](./jlpt-quiz-api/README.md) · [demo](./jlpt-quiz-api/demo.html) |
+| 04 | JLPT 語彙クイズ | [jlpt-quiz-api](./jlpt-quiz-api/) | 8083 | stdlib; optional lib/pq | [README](./jlpt-quiz-api/README.md) · [demo](./jlpt-quiz-api/demo.html) |
 | 05 | 勤怠管理 API | [kintai-api](./kintai-api/) | 8084 | stdlib | [README](./kintai-api/README.md) · [dashboard](./kintai-api/dashboard.html) |
 | 06 | 価格追跡 | [price-tracker](./price-tracker/) | 8085 | x/net, x/text | [README](./price-tracker/README.md) · [dashboard](./price-tracker/dashboard.html) |
 | 07 | 振仮名 MW | [furigana](./furigana/) | 8086 | x/net | [README](./furigana/README.md) · [demo](./furigana/demo.html) |
@@ -220,7 +220,7 @@ done
 | **CGO** | None — all services compile with `CGO_ENABLED=0` |
 | **Docs** | Bilingual README (Japanese + English) in every project folder |
 
-External dependencies are intentionally minimal. Five of the seven services use only the Go standard library. The two exceptions (`price-tracker` and `furigana`) add `golang.org/x/net` and `golang.org/x/text` from the official Go extended packages — these are the only non-stdlib imports in the entire portfolio.
+External dependencies are intentionally minimal. Default builds of five services use only the Go standard library. `price-tracker` and `furigana` add `golang.org/x/net` and `golang.org/x/text`. `jlpt-quiz-api` stays stdlib-only unless it is built with `-tags postgres`, which adds `github.com/lib/pq` for optional session storage.
 
 ---
 
