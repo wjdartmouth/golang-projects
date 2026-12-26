@@ -1153,7 +1153,8 @@ func handleStats(w http.ResponseWriter, r *http.Request) {
 		"total_words":     len(allVocab),
 		"total_kanji":     len(allKanji),
 		"total_grammar":   len(allGrammar),
-		"active_sessions": store.ActiveCount(),
+		"active_sessions": activeSessionCount(r.Context()),
+		"session_backend": sessionBackendName(),
 		"by_level":        countsByLevel(),
 		"kinds":           []string{string(KindVocab), string(KindKanji), string(KindGrammar)},
 		"modes": map[string][]string{
@@ -1167,12 +1168,14 @@ func handleStats(w http.ResponseWriter, r *http.Request) {
 
 func handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"status":  "ok",
-		"service": "JLPTクイズAPI",
-		"version": "2.0.0",
-		"words":   len(allVocab),
-		"kanji":   len(allKanji),
-		"grammar": len(allGrammar),
+		"status":          "ok",
+		"service":         "JLPTクイズAPI",
+		"version":         "2.0.0",
+		"words":           len(allVocab),
+		"kanji":           len(allKanji),
+		"grammar":         len(allGrammar),
+		"session_backend": sessionBackendName(),
+		"active_sessions": activeSessionCount(r.Context()),
 	})
 }
 
@@ -1252,6 +1255,10 @@ func main() {
 	if err != nil { log.Fatal(err) }
 	defer closeDB()
 	activeRepository = repo
+	if activeRepository != nil {
+		startExpiredSessionCleanup(activeRepository)
+		log.Printf("JLPT session backend: postgres")
+	}
 
 	if _, err := fs.Stat(dataFS, "data/vocab/n5.json"); err != nil {
 		log.Fatalf("embedded data check failed: %v", err)

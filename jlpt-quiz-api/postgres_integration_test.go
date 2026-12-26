@@ -56,8 +56,15 @@ func TestPostgresSessionRepositoryIntegration(t *testing.T) {
  loaded,err=r.Load(ctx,id)
  if err!=nil || loaded.Revision!=1 || (loaded.Session.Score!=1 && loaded.Session.Score!=2) { t.Fatalf("unexpected winner: %+v %v",loaded,err) }
  if _,err=db.ExecContext(ctx,"UPDATE jlpt_quiz_sessions SET updated_at=now()-interval '2 hours', expires_at=now()-interval '1 hour' WHERE session_id=$1",id);err!=nil { t.Fatal(err) }
- if _,err=r.Load(ctx,id); !errors.Is(err,sql.ErrNoRows) { t.Fatalf("expired load: %v",err) }
+ if _,err=r.Load(ctx,id); !errors.Is(err,ErrSessionExpired) { t.Fatalf("expired load: %v",err) }
  if _,err=r.UpdateCAS(ctx,&s,1); !errors.Is(err,ErrSessionConflict) { t.Fatalf("expired update: %v",err) }
- // DeleteExpired affects all expired rows; the database must be disposable.
+ // Load already removed the expired fixture. Insert another expired row so
+ // DeleteExpired still has work to do; the database must be disposable.
+ expiredID := id + "-cleanup"
+ expired := s
+ expired.ID = expiredID
+ if err := r.Insert(ctx, &expired); err != nil { t.Fatal(err) }
+ if _,err=db.ExecContext(ctx,"UPDATE jlpt_quiz_sessions SET updated_at=now()-interval '2 hours', expires_at=now()-interval '1 hour' WHERE session_id=$1", expiredID); err!=nil { t.Fatal(err) }
  if n,err:=r.DeleteExpired(ctx);err!=nil || n<1 { t.Fatalf("cleanup: %d %v",n,err) }
+ if n,err:=r.ActiveCount(ctx); err!=nil || n<0 { t.Fatalf("active count: %d %v", n, err) }
 }

@@ -11,6 +11,7 @@ import (
 func TestRepositoryAnswerFailures(t *testing.T) {
  for _,tc:=range []struct{name string; err error; status int}{
   {"missing",sql.ErrNoRows,http.StatusNotFound},
+  {"expired",ErrSessionExpired,http.StatusGone},
   {"database",errors.New("private database detail"),http.StatusServiceUnavailable},
   {"conflict",ErrSessionConflict,http.StatusConflict},
  }{

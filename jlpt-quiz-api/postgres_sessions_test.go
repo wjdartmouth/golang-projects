@@ -13,4 +13,5 @@ func TestPostgresRepositoryRejectsInvalidSessionsWithoutDatabase(t *testing.T) {
  if _,err:=repo.UpdateCAS(context.Background(),nil,0);err==nil {t.Fatal("accepted nil update")}
  if _,err:=repo.UpdateCAS(context.Background(),&QuizSession{ID:"s"},-1);err==nil {t.Fatal("accepted negative revision")}
  if !errors.Is(ErrSessionConflict,ErrSessionConflict) {t.Fatal("conflict sentinel broken")}
+ if !errors.Is(ErrSessionExpired,ErrSessionExpired) {t.Fatal("expiry sentinel broken")}
 }

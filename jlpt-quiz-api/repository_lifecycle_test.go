@@ -27,7 +27,7 @@ func TestRepositoryLifecycle(t *testing.T){
  if fail!=nil||summary.Accuracy!=50||summary.SessionID!="test"{t.Fatal("summary mismatch")}
  repo.insertErr=ErrSessionConflict
  if result,fail=repositoryStart(ctx,repo,&sess);result!=nil||fail==nil{t.Fatal("insert failure exposed response")}
- for _,err:=range []error{sql.ErrNoRows,errors.New("database down")}{
+ for _,err:=range []error{sql.ErrNoRows,ErrSessionExpired,errors.New("database down")}{
   repo.loadErr=err
   if q,fail=repositoryCurrent(ctx,repo,"test");q!=nil||fail==nil{t.Fatal("load failure ignored")}
   if _,fail=repositorySummary(ctx,repo,"test");fail==nil{t.Fatal("summary failure ignored")}
