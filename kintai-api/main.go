@@ -802,9 +802,12 @@ func handleClock(w http.ResponseWriter, r *http.Request) {
 	jst, _ := time.LoadLocation("Asia/Tokyo")
 	ts := time.Now().In(jst)
 	if req.Timestamp != "" {
-		if t, err := time.Parse(time.RFC3339, req.Timestamp); err == nil {
-			ts = t.In(jst)
+		t, err := time.Parse(time.RFC3339, req.Timestamp)
+		if err != nil {
+			writeError(w, 400, "invalid_timestamp", "timestamp must be RFC3339")
+			return
 		}
+		ts = t.In(jst)
 	}
 
 	record := &ClockRecord{
