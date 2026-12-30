@@ -21,8 +21,12 @@ for module in "${modules[@]}"; do
     continue
   fi
   for action in build test vet; do
-    echo "--- go $action ./... ---"
-    if (cd "$root/$module" && go "$action" ./...); then
+    args=("$action")
+    if [[ "$action" == test && "${VERIFY_RACE:-0}" == 1 ]]; then
+      args+=(-race)
+    fi
+    echo "--- go ${args[*]} ./... ---"
+    if (cd "$root/$module" && go "${args[@]}" ./...); then
       echo "PASS: $module $action"
     else
       echo "FAIL: $module $action" >&2

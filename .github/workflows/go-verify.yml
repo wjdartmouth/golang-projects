@@ -22,5 +22,14 @@ jobs:
         with:
           go-version: '1.23.x'
           cache: false
-      - name: Verify all modules
+      - name: Check Go formatting
+        run: |
+          unformatted=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
+          if [[ -n "$unformatted" ]]; then
+            printf 'Run gofmt on the following files\n%s\n' "$unformatted"
+            exit 1
+          fi
+      - name: Verify all modules with the race detector
+        env:
+          VERIFY_RACE: '1'
         run: bash scripts/verify-go.sh
