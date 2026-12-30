@@ -57,7 +57,7 @@ go run -tags postgres .
 ### Docker
 
 ```bash
-docker build -t jlpt-quiz-api .
+docker build -f Dockerfile -t jlpt-quiz-api ..
 docker run --rm -p 8083:8083 jlpt-quiz-api
 # http://localhost:8083
 ```

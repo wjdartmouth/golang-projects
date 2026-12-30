@@ -1,6 +1,6 @@
 # 🧾 請求書 API (Invoice Generator)
 
-インボイス制度（適格請求書等保存方式）に対応した請求書を生成するGoサービスです。標準税率10%と軽減税率8%を行ごとに計算し、税率別の内訳付きで JSON または印刷用 HTML を返します。
+インボイス制度（適格請求書等保存方式）に対応した請求書を生成するGoサービスです。標準税率10%と軽減税率8%の税額を税率ごとの小計から計算し、税率別の内訳付きで JSON または印刷用 HTML を返します。
 
 > A stdlib-only Go HTTP service that generates Japan-compliant invoices with 10% / 8% consumption tax breakdown and HTML or JSON output.
 
@@ -64,6 +64,8 @@ curl -X POST http://localhost:8081/api/v1/invoice/generate \
   }'
 ```
 
+税額は税率別の税抜小計に税率を掛け、1円未満を切り捨てます。明細には、その行を追加したときの累計税額の差額を割り当てます。
+
 レスポンスには `tax_breakdown`（税率別小計）、`subtotal_ex_tax`、`total_tax`、`total_amount`、任意の `bank_info` と埋め込み `html` が含まれます。
 
 ---
@@ -71,7 +73,7 @@ curl -X POST http://localhost:8081/api/v1/invoice/generate \
 ## Docker
 
 ```bash
-docker build -t invoice-gen .
+docker build -f Dockerfile -t invoice-gen ..
 docker run -p 8081:8081 invoice-gen
 ```
 

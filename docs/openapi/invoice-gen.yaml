@@ -1,0 +1,303 @@
+openapi: 3.0.3
+info:
+  title: Qualified invoice generator
+  version: 1.0.0
+  description: Amounts are in yen. Tax is rounded down on each rate subtotal. JSON results include printable HTML.
+servers:
+- url: http://localhost:8081
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Check service health
+      responses:
+        '200':
+          description: Check service health
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  service:
+                    type: string
+                required:
+                - status
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/invoice/generate:
+    get:
+      operationId: sampleInvoice
+      summary: Get a sample invoice
+      responses:
+        '200':
+          description: Get a sample invoice
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceResult'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: generateInvoice
+      summary: Calculate an invoice
+      description: Use format=html to receive the document directly. Each line is limited to one trillion yen.
+      parameters:
+      - name: format
+        in: query
+        schema:
+          type: string
+          enum:
+          - json
+          - html
+        example: json
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceRequest'
+            example:
+              seller_name: 東京商店
+              buyer_name: 京都商会
+              items:
+              - description: 茶
+                quantity: 2
+                unit_price: 500
+                tax_rate: 0.08
+      responses:
+        '200':
+          description: Calculate an invoice
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceResult'
+            text/html:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/400'
+        '413':
+          $ref: '#/components/responses/413'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/invoice/preview:
+    get:
+      operationId: previewInvoice
+      summary: Preview a sample invoice
+      responses:
+        '200':
+          description: Preview a sample invoice
+          content:
+            text/html:
+              schema:
+                type: string
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+      - error
+      - message
+    InvoiceItem:
+      type: object
+      properties:
+        description:
+          type: string
+        quantity:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+        unit:
+          type: string
+        unit_price:
+          type: number
+          minimum: 0
+        tax_rate:
+          type: number
+          enum:
+          - 0.08
+          - 0.1
+        is_reduced:
+          type: boolean
+      required:
+      - quantity
+      additionalProperties: false
+    InvoiceRequest:
+      type: object
+      properties:
+        seller_name:
+          type: string
+        seller_address:
+          type: string
+        seller_phone:
+          type: string
+        seller_email:
+          type: string
+        seller_registration_no:
+          type: string
+        seller_bank_name:
+          type: string
+        seller_bank_branch:
+          type: string
+        seller_account_type:
+          type: string
+        seller_account_no:
+          type: string
+        seller_account_name:
+          type: string
+        buyer_name:
+          type: string
+        buyer_address:
+          type: string
+        invoice_no:
+          type: string
+        issue_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        payment_note:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceItem'
+          minItems: 1
+          maxItems: 1000
+        notes:
+          type: string
+      required:
+      - seller_name
+      - buyer_name
+      - items
+      additionalProperties: false
+    ComputedItem:
+      type: object
+      properties:
+        description:
+          type: string
+        quantity:
+          type: number
+        unit:
+          type: string
+        unit_price:
+          type: number
+        tax_rate:
+          type: number
+        is_reduced:
+          type: boolean
+        amount:
+          type: integer
+        tax_amount:
+          type: integer
+        total_amount:
+          type: integer
+        tax_label:
+          type: string
+    TaxGroup:
+      type: object
+      properties:
+        tax_rate:
+          type: number
+        tax_rate_label:
+          type: string
+        subtotal_ex_tax:
+          type: integer
+        tax_amount:
+          type: integer
+        subtotal_inc_tax:
+          type: integer
+        is_reduced:
+          type: boolean
+    InvoiceParty:
+      type: object
+      properties:
+        name:
+          type: string
+        address:
+          type: string
+        phone:
+          type: string
+        email:
+          type: string
+        registration_no:
+          type: string
+    BankInfo:
+      type: object
+      properties:
+        bank_name:
+          type: string
+        branch_name:
+          type: string
+        account_type:
+          type: string
+        account_no:
+          type: string
+        account_name:
+          type: string
+    InvoiceResult:
+      type: object
+      properties:
+        invoice_no:
+          type: string
+        issue_date:
+          type: string
+        due_date:
+          type: string
+        seller:
+          $ref: '#/components/schemas/InvoiceParty'
+        buyer:
+          $ref: '#/components/schemas/InvoiceParty'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComputedItem'
+          nullable: true
+        tax_breakdown:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaxGroup'
+          nullable: true
+        subtotal_ex_tax:
+          type: integer
+        total_tax:
+          type: integer
+        total_amount:
+          type: integer
+        payment_note:
+          type: string
+        bank_info:
+          $ref: '#/components/schemas/BankInfo'
+        notes:
+          type: string
+        html:
+          type: string
+  responses:
+    Error:
+      description: Request rejected or service unavailable. See the machine-readable error code.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '400':
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '413':
+      description: Request exceeds 2 MiB
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

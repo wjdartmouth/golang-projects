@@ -10,6 +10,7 @@
 
 - ✅ **法定祝日を計算** — 16の国民の祝日（固定日 + ハッピーマンデー + 春分・秋分の日）
 - ✅ **振替休日** — 日曜と重なった祝日の振替、連休日の繰り越し
+- ✅ **国民の休日** — 祝日に挟まれた日（例 2026年9月22日）を `citizen` として返す
 - ✅ **営業日判定** — 土日・祝日を除いた次の営業日
 - ✅ **ゼロ外部依存** — 標準ライブラリのみ
 
@@ -62,7 +63,7 @@ curl "http://localhost:8080/api/v1/next-business-day?from=2026-04-29"
 ## Docker
 
 ```bash
-docker build -t holidays-api .
+docker build -f Dockerfile -t holidays-api ..
 docker run -p 8080:8080 holidays-api
 ```
 

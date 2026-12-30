@@ -1,0 +1,655 @@
+openapi: 3.0.3
+info:
+  title: JLPT quiz
+  version: 1.0.0
+  description: Start a quiz, use the item and choice IDs returned with each question, then request a summary.
+    Embedded content comes from OpenJLPT under CC BY-SA 4.0.
+servers:
+- url: http://localhost:8083
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Check service health
+      responses:
+        '200':
+          description: Check service health
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  service:
+                    type: string
+                required:
+                - status
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/vocabulary:
+    get:
+      operationId: listVocabulary
+      summary: List vocabulary by level and part of speech
+      parameters:
+      - name: level
+        in: query
+        schema:
+          type: string
+          enum:
+          - N5
+          - N4
+          - N3
+          - N2
+          - N1
+        example: N5
+      - name: category
+        in: query
+        schema:
+          type: string
+        description: Part of speech, preferred over pos.
+      - name: pos
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: List vocabulary by level and part of speech
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                  words:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Vocab'
+                    nullable: true
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/vocabulary/random:
+    get:
+      operationId: sampleVocabulary
+      summary: Sample vocabulary
+      parameters:
+      - name: level
+        in: query
+        schema:
+          type: string
+          enum:
+          - N5
+          - N4
+          - N3
+          - N2
+          - N1
+        example: N5
+      - name: category
+        in: query
+        schema:
+          type: string
+        description: Part of speech, preferred over pos.
+      - name: pos
+        in: query
+        schema:
+          type: string
+      - name: count
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 10
+      responses:
+        '200':
+          description: Sample vocabulary
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                  words:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Vocab'
+                    nullable: true
+        '404':
+          $ref: '#/components/responses/404'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/vocabulary/{id}:
+    get:
+      operationId: getVocabulary
+      summary: Look up a vocabulary item
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: Look up a vocabulary item
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Vocab'
+        '404':
+          $ref: '#/components/responses/404'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/quiz/start:
+    post:
+      operationId: startQuiz
+      summary: Create a session and get the first question
+      description: Omit mode for the default for each kind. Vocabulary supports flashcards. Kanji uses character
+        modes and grammar uses pattern modes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                level:
+                  type: string
+                  enum:
+                  - N5
+                  - N4
+                  - N3
+                  - N2
+                  - N1
+                kind:
+                  type: string
+                  enum:
+                  - vocab
+                  - kanji
+                  - grammar
+                mode:
+                  type: string
+                  enum:
+                  - kanji_to_meaning
+                  - meaning_to_kanji
+                  - kana_to_kanji
+                  - flashcard
+                  - character_to_meaning
+                  - meaning_to_character
+                  - character_to_reading
+                  - pattern_to_meaning
+                  - meaning_to_pattern
+                count:
+                  type: integer
+                  minimum: 1
+                  maximum: 50
+                  default: 10
+              additionalProperties: false
+            example:
+              level: N5
+              kind: vocab
+              mode: kanji_to_meaning
+              count: 5
+      responses:
+        '201':
+          description: Create a session and get the first question
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  session_id:
+                    type: string
+                  level:
+                    type: string
+                    enum:
+                    - N5
+                    - N4
+                    - N3
+                    - N2
+                    - N1
+                  kind:
+                    type: string
+                  mode:
+                    type: string
+                  total:
+                    type: integer
+                  first_question:
+                    $ref: '#/components/schemas/QuizQuestion'
+        '400':
+          $ref: '#/components/responses/400'
+        '413':
+          $ref: '#/components/responses/413'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/quiz/answer:
+    post:
+      operationId: answerQuiz
+      summary: Grade one answer and advance
+      description: Send choice_id for multiple choice or correct for a flashcard. word_id is an alias for item_id.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                session_id:
+                  type: string
+                item_id:
+                  type: string
+                word_id:
+                  type: string
+                choice_id:
+                  type: string
+                correct:
+                  type: boolean
+              additionalProperties: false
+              required:
+              - session_id
+              allOf:
+              - anyOf:
+                - required:
+                  - item_id
+                - required:
+                  - word_id
+              - anyOf:
+                - required:
+                  - choice_id
+                - required:
+                  - correct
+            example:
+              session_id: session-from-start
+              item_id: current-item
+              choice_id: returned-choice-id
+      responses:
+        '200':
+          description: Grade one answer and advance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnswerResult'
+        '400':
+          $ref: '#/components/responses/400'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '410':
+          $ref: '#/components/responses/410'
+        '413':
+          $ref: '#/components/responses/413'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/quiz/{session_id}:
+    get:
+      operationId: currentQuestion
+      summary: Resume the current question
+      parameters:
+      - name: session_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: Resume the current question
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizQuestion'
+        '404':
+          $ref: '#/components/responses/404'
+        '410':
+          $ref: '#/components/responses/410'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/quiz/{session_id}/summary:
+    get:
+      operationId: summarizeQuiz
+      summary: Read the score and missed items
+      parameters:
+      - name: session_id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: Read the score and missed items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionSummary'
+        '404':
+          $ref: '#/components/responses/404'
+        '410':
+          $ref: '#/components/responses/410'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/levels:
+    get:
+      operationId: quizLevels
+      summary: Show counts by level
+      responses:
+        '200':
+          description: Show counts by level
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  levels:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        level:
+                          type: string
+                          enum:
+                          - N5
+                          - N4
+                          - N3
+                          - N2
+                          - N1
+                        word_count:
+                          type: integer
+                        kanji_count:
+                          type: integer
+                        grammar_count:
+                          type: integer
+                    nullable: true
+                  total_words:
+                    type: integer
+                  total_kanji:
+                    type: integer
+                  total_grammar:
+                    type: integer
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/stats:
+    get:
+      operationId: quizStats
+      summary: Inspect session backend and available quiz modes
+      responses:
+        '200':
+          description: Inspect session backend and available quiz modes
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_words:
+                    type: integer
+                  total_kanji:
+                    type: integer
+                  total_grammar:
+                    type: integer
+                  by_level:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        level:
+                          type: string
+                          enum:
+                          - N5
+                          - N4
+                          - N3
+                          - N2
+                          - N1
+                        word_count:
+                          type: integer
+                        kanji_count:
+                          type: integer
+                        grammar_count:
+                          type: integer
+                    nullable: true
+                  active_sessions:
+                    type: integer
+                  session_backend:
+                    type: string
+                  kinds:
+                    type: array
+                    items:
+                      type: string
+                    nullable: true
+                  modes:
+                    type: object
+                  data_source:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+      - error
+      - message
+    Vocab:
+      type: object
+      properties:
+        id:
+          type: string
+        word:
+          type: string
+        reading:
+          type: string
+        romaji:
+          type: string
+        meanings:
+          type: array
+          items:
+            type: string
+          nullable: true
+        level:
+          type: string
+        pos:
+          type: array
+          items:
+            type: string
+          nullable: true
+        example:
+          $ref: '#/components/schemas/Example'
+    Example:
+      type: object
+      properties:
+        ja:
+          type: string
+        furigana:
+          type: string
+        en:
+          type: string
+    QuizQuestion:
+      type: object
+      properties:
+        session_id:
+          type: string
+        question_num:
+          type: integer
+        total:
+          type: integer
+        kind:
+          type: string
+        mode:
+          type: string
+        item_id:
+          type: string
+        word_id:
+          type: string
+        prompt:
+          type: string
+        prompt_sub:
+          type: string
+        choices:
+          type: array
+          items:
+            $ref: '#/components/schemas/Choice'
+          nullable: true
+        answer:
+          type: string
+        answer_sub:
+          type: string
+        score:
+          type: integer
+        correct:
+          type: integer
+        wrong:
+          type: integer
+        streak:
+          type: integer
+    Choice:
+      type: object
+      properties:
+        id:
+          type: string
+        text:
+          type: string
+        sub:
+          type: string
+    AnswerResult:
+      type: object
+      properties:
+        correct:
+          type: boolean
+        correct_answer:
+          type: string
+        correct_sub:
+          type: string
+        explanation:
+          type: string
+        example_ja:
+          type: string
+        example_furigana:
+          type: string
+        example_en:
+          type: string
+        formation:
+          type: string
+        notes:
+          type: string
+        score:
+          type: integer
+        correct_count:
+          type: integer
+        wrong_count:
+          type: integer
+        streak:
+          type: integer
+        session_finished:
+          type: boolean
+        correct_choice_id:
+          type: string
+        next_question:
+          $ref: '#/components/schemas/QuizQuestion'
+    Miss:
+      type: object
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        prompt:
+          type: string
+        answer:
+          type: string
+        reading:
+          type: string
+    SessionSummary:
+      type: object
+      properties:
+        session_id:
+          type: string
+        level:
+          type: string
+        kind:
+          type: string
+        mode:
+          type: string
+        total:
+          type: integer
+        correct:
+          type: integer
+        wrong:
+          type: integer
+        score:
+          type: integer
+        accuracy_pct:
+          type: number
+        best_streak:
+          type: integer
+        duration:
+          type: string
+        grade:
+          type: string
+        misses:
+          type: array
+          items:
+            $ref: '#/components/schemas/Miss'
+          nullable: true
+        wrong_words:
+          type: array
+          items:
+            $ref: '#/components/schemas/Vocab'
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+  responses:
+    Error:
+      description: Request rejected or service unavailable. See the machine-readable error code.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '404':
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '400':
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '413':
+      description: Request exceeds 2 MiB
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '503':
+      description: Storage unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '409':
+      description: State conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '410':
+      description: Expired or finished session
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

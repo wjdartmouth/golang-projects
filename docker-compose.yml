@@ -1,21 +1,29 @@
 services:
   holidays-api:
-    build: ./holidays-api
+    build:
+      context: .
+      dockerfile: holidays-api/Dockerfile
     ports:
       - "8080:8080"
 
   invoice-gen:
-    build: ./invoice-gen
+    build:
+      context: .
+      dockerfile: invoice-gen/Dockerfile
     ports:
       - "8081:8081"
 
   postal-api:
-    build: ./postal-api
+    build:
+      context: .
+      dockerfile: postal-api/Dockerfile
     ports:
       - "8082:8082"
 
   jlpt-quiz-api:
-    build: ./jlpt-quiz-api
+    build:
+      context: .
+      dockerfile: jlpt-quiz-api/Dockerfile
     ports:
       - "8083:8083"
 
@@ -34,7 +42,8 @@ services:
   jlpt-quiz-postgres:
     profiles: ["jlpt-postgres"]
     build:
-      context: ./jlpt-quiz-api
+      context: .
+      dockerfile: jlpt-quiz-api/Dockerfile
       args:
         GO_TAGS: postgres
     ports:
@@ -46,20 +55,61 @@ services:
       - jlpt-db
 
   kintai-api:
-    build: ./kintai-api
+    build:
+      context: .
+      dockerfile: kintai-api/Dockerfile
     ports:
-      - "8084:8084"
+      - "127.0.0.1:8084:8084"
     environment:
       TZ: Asia/Tokyo
+      KINTAI_DEMO: "1"
+      KINTAI_DEMO_CONTAINER: "1"
+
+  kintai-db:
+    profiles: ["kintai-postgres"]
+    image: postgres:17
+    environment:
+      POSTGRES_USER: kintai
+      POSTGRES_DB: kintai
+      POSTGRES_PASSWORD: ${KINTAI_DB_PASSWORD:-}
+    volumes:
+      - kintai-data:/var/lib/postgresql/data
+      - ./kintai-api/migrations/001_kintai.sql:/docker-entrypoint-initdb.d/001_kintai.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kintai -d kintai"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  kintai-postgres:
+    profiles: ["kintai-postgres"]
+    build:
+      context: .
+      dockerfile: kintai-api/Dockerfile
+    ports:
+      - "127.0.0.1:8184:8084"
+    environment:
+      KINTAI_TOKENS: ${KINTAI_TOKENS:-}
+      KINTAI_DATABASE_URL: postgres://kintai:${KINTAI_DB_PASSWORD:-}@kintai-db/kintai?sslmode=disable
+    depends_on:
+      kintai-db:
+        condition: service_healthy
 
   price-tracker:
-    build: ./price-tracker
+    build:
+      context: .
+      dockerfile: price-tracker/Dockerfile
     ports:
       - "8085:8085"
     environment:
       TZ: Asia/Tokyo
 
   furigana:
-    build: ./furigana
+    build:
+      context: .
+      dockerfile: furigana/Dockerfile
     ports:
       - "8086:8086"
+
+volumes:
+  kintai-data:

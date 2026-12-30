@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/wjdartmouth/golang-projects/httpkit"
 )
 
 // Holiday represents a Japanese national holiday
@@ -15,7 +17,7 @@ type Holiday struct {
 	Date        string `json:"date"`
 	Name        string `json:"name"`
 	NameEn      string `json:"name_en"`
-	Type        string `json:"type"` // "national", "substitute", "observed"
+	Type        string `json:"type"` // "national", "substitute", "citizen"
 	Description string `json:"description,omitempty"`
 }
 
@@ -39,7 +41,7 @@ func japaneseHolidays(year int) []Holiday {
 
 	// Fixed holidays
 	fixed := []struct {
-		month, day  int
+		month, day         int
 		name, nameEn, desc string
 	}{
 		{1, 1, "元日", "New Year's Day", "一年の始まりを祝う"},
@@ -126,8 +128,25 @@ func japaneseHolidays(year int) []Holiday {
 		Description: "祖先をうやまい、なくなった人々をしのぶ",
 	})
 
-	// Add substitute holidays (振替休日) - if holiday falls on Sunday, next Monday is off
+	// Only national holidays can qualify the intervening day under Article 3(3).
 	substitutes := calcSubstituteHolidays(holidays, year)
+	if year >= 1986 {
+		national := make(map[string]bool, len(holidays))
+		for _, h := range holidays {
+			national[h.Date] = true
+		}
+		for _, h := range holidays {
+			d, _ := time.Parse(time.DateOnly, h.Date)
+			middle := d.AddDate(0, 0, 1)
+			date := middle.Format(time.DateOnly)
+			if national[date] || !national[d.AddDate(0, 0, 2).Format(time.DateOnly)] {
+				continue
+			}
+			if !hasHoliday(substitutes, date) {
+				holidays = append(holidays, Holiday{Date: date, Name: "国民の休日", NameEn: "Citizen's Holiday", Type: "citizen"})
+			}
+		}
+	}
 	holidays = append(holidays, substitutes...)
 
 	// Sort by date
@@ -189,10 +208,10 @@ func calcSubstituteHolidays(holidays []Holiday, year int) []Holiday {
 				subDate := next.Format("2006-01-02")
 				if !holidayDates[subDate] {
 					substitutes = append(substitutes, Holiday{
-						Date:   subDate,
-						Name:   "振替休日",
-						NameEn: "Substitute Holiday",
-						Type:   "substitute",
+						Date:        subDate,
+						Name:        "振替休日",
+						NameEn:      "Substitute Holiday",
+						Type:        "substitute",
 						Description: fmt.Sprintf("%s の振替休日", h.Name),
 					})
 					holidayDates[subDate] = true
@@ -218,13 +237,16 @@ func isBusinessDay(t time.Time, holidays []Holiday) bool {
 	if t.Weekday() == time.Saturday || t.Weekday() == time.Sunday {
 		return false
 	}
-	dateStr := t.Format("2006-01-02")
+	return !hasHoliday(holidays, t.Format(time.DateOnly))
+}
+
+func hasHoliday(holidays []Holiday, date string) bool {
 	for _, h := range holidays {
-		if h.Date == dateStr {
-			return false
+		if h.Date == date {
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 func writeJSON(w http.ResponseWriter, status int, v interface{}) {
@@ -285,10 +307,10 @@ func handleCheck(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result := map[string]interface{}{
-		"date":           dateStr,
-		"weekday":        t.Weekday().String(),
-		"weekday_ja":     weekdayJa(t.Weekday()),
-		"is_holiday":     isHoliday,
+		"date":            dateStr,
+		"weekday":         t.Weekday().String(),
+		"weekday_ja":      weekdayJa(t.Weekday()),
+		"is_holiday":      isHoliday,
 		"is_business_day": isBusinessDay(t, holidays),
 	}
 	if matchedHoliday != nil {
@@ -313,20 +335,22 @@ func handleNextBusinessDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	holidays := japaneseHolidays(t.Year())
 	next := t.AddDate(0, 0, 1)
+	year := next.Year()
+	holidays := japaneseHolidays(year)
 	for !isBusinessDay(next, holidays) {
-		if next.Year() != t.Year() {
-			holidays = append(holidays, japaneseHolidays(next.Year())...)
-		}
 		next = next.AddDate(0, 0, 1)
+		if next.Year() != year {
+			year = next.Year()
+			holidays = japaneseHolidays(year)
+		}
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{
-		"from":             dateStr,
+		"from":              dateStr,
 		"next_business_day": next.Format("2006-01-02"),
-		"weekday":          next.Weekday().String(),
-		"weekday_ja":       weekdayJa(next.Weekday()),
+		"weekday":           next.Weekday().String(),
+		"weekday_ja":        weekdayJa(next.Weekday()),
 	})
 }
 
@@ -351,25 +375,18 @@ func weekdayJa(w time.Weekday) string {
 	return names[w]
 }
 
-func loggingMiddleware(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		start := time.Now()
-		next(w, r)
-		log.Printf("%s %s %s %v", r.Method, r.URL.Path, r.RemoteAddr, time.Since(start))
-	}
-}
-
 func main() {
+	httpkit.ConfigureLogging("holidays-api")
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("/health", loggingMiddleware(handleHealth))
-	mux.HandleFunc("/api/v1/holidays", loggingMiddleware(handleHolidays))
-	mux.HandleFunc("/api/v1/check", loggingMiddleware(handleCheck))
-	mux.HandleFunc("/api/v1/next-business-day", loggingMiddleware(handleNextBusinessDay))
+	mux.HandleFunc("/health", httpkit.Allow(handleHealth, "GET"))
+	mux.HandleFunc("/api/v1/holidays", httpkit.Allow(handleHolidays, "GET"))
+	mux.HandleFunc("/api/v1/check", httpkit.Allow(handleCheck, "GET"))
+	mux.HandleFunc("/api/v1/next-business-day", httpkit.Allow(handleNextBusinessDay, "GET"))
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
-			http.NotFound(w, r)
+			httpkit.Error(w, 404, "not_found", "Endpoint not found")
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -387,7 +404,7 @@ func main() {
 
 	port := ":8080"
 	log.Printf("祝日API サーバー起動中: http://localhost%s", port)
-	if err := http.ListenAndServe(port, mux); err != nil {
+	if err := httpkit.Serve(port, mux); err != nil {
 		log.Fatal(err)
 	}
 }

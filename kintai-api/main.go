@@ -12,6 +12,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	_ "time/tzdata"
+
+	"github.com/wjdartmouth/golang-projects/httpkit"
 )
 
 // ─────────────────────────────────────────────
@@ -53,30 +56,30 @@ type Department struct {
 
 // Employee represents a company employee
 type Employee struct {
-	ID           string    `json:"id"`
-	Name         string    `json:"name"`
-	NameKana     string    `json:"name_kana"`
-	Email        string    `json:"email"`
-	Department   string    `json:"department"`
-	Position     string    `json:"position"`
-	HireDate     time.Time `json:"hire_date"`
-	HourlyWage   float64   `json:"hourly_wage"` // 時給 (for overtime calc)
-	WorkPattern  string    `json:"work_pattern"` // "standard", "flex", "shift"
-	IsActive     bool      `json:"is_active"`
-	CreatedAt    time.Time `json:"created_at"`
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	NameKana    string    `json:"name_kana"`
+	Email       string    `json:"email"`
+	Department  string    `json:"department"`
+	Position    string    `json:"position"`
+	HireDate    time.Time `json:"hire_date"`
+	HourlyWage  float64   `json:"hourly_wage"`  // 時給 (for overtime calc)
+	WorkPattern string    `json:"work_pattern"` // "standard", "flex", "shift"
+	IsActive    bool      `json:"is_active"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 // AttendanceStatus for a single day
 type AttendanceStatus string
 
 const (
-	StatusPresent  AttendanceStatus = "出勤"
-	StatusAbsent   AttendanceStatus = "欠勤"
-	StatusLeave    AttendanceStatus = "有給休暇"
+	StatusPresent   AttendanceStatus = "出勤"
+	StatusAbsent    AttendanceStatus = "欠勤"
+	StatusLeave     AttendanceStatus = "有給休暇"
 	StatusHalfLeave AttendanceStatus = "半休"
-	StatusHoliday  AttendanceStatus = "休日"
-	StatusRemote   AttendanceStatus = "在宅勤務"
-	StatusOvertime AttendanceStatus = "残業"
+	StatusHoliday   AttendanceStatus = "休日"
+	StatusRemote    AttendanceStatus = "在宅勤務"
+	StatusOvertime  AttendanceStatus = "残業"
 )
 
 // ClockRecord is a single clock-in or clock-out event
@@ -98,8 +101,8 @@ type AttendanceRecord struct {
 	ClockIn         *time.Time       `json:"clock_in,omitempty"`
 	ClockOut        *time.Time       `json:"clock_out,omitempty"`
 	BreakMinutes    int              `json:"break_minutes"`
-	WorkMinutes     int              `json:"work_minutes"`      // 実労働時間
-	OvertimeMinutes int              `json:"overtime_minutes"`  // 残業時間
+	WorkMinutes     int              `json:"work_minutes"`       // 実労働時間
+	OvertimeMinutes int              `json:"overtime_minutes"`   // 残業時間
 	LateNightMins   int              `json:"late_night_minutes"` // 深夜残業
 	Status          AttendanceStatus `json:"status"`
 	IsHolidayWork   bool             `json:"is_holiday_work"`
@@ -112,40 +115,40 @@ type AttendanceRecord struct {
 type LeaveType string
 
 const (
-	LeaveTypeAnnual   LeaveType = "有給休暇"
-	LeaveTypeHalfAM   LeaveType = "午前半休"
-	LeaveTypeHalfPM   LeaveType = "午後半休"
-	LeaveTypeSick     LeaveType = "病気休暇"
-	LeaveTypeSpecial  LeaveType = "特別休暇"
+	LeaveTypeAnnual    LeaveType = "有給休暇"
+	LeaveTypeHalfAM    LeaveType = "午前半休"
+	LeaveTypeHalfPM    LeaveType = "午後半休"
+	LeaveTypeSick      LeaveType = "病気休暇"
+	LeaveTypeSpecial   LeaveType = "特別休暇"
 	LeaveTypeMaternity LeaveType = "育児休暇"
 )
 
 // LeaveRequest 有給休暇申請
 type LeaveRequest struct {
-	ID         string    `json:"id"`
-	EmployeeID string    `json:"employee_id"`
-	Type       LeaveType `json:"type"`
-	StartDate  string    `json:"start_date"` // YYYY-MM-DD
-	EndDate    string    `json:"end_date"`   // YYYY-MM-DD
-	Days       float64   `json:"days"`        // 0.5 for half-day
-	Reason     string    `json:"reason,omitempty"`
-	Status     string    `json:"status"` // "pending", "approved", "rejected"
-	ApprovedBy string    `json:"approved_by,omitempty"`
+	ID         string     `json:"id"`
+	EmployeeID string     `json:"employee_id"`
+	Type       LeaveType  `json:"type"`
+	StartDate  string     `json:"start_date"` // YYYY-MM-DD
+	EndDate    string     `json:"end_date"`   // YYYY-MM-DD
+	Days       float64    `json:"days"`       // 0.5 for half-day
+	Reason     string     `json:"reason,omitempty"`
+	Status     string     `json:"status"` // "pending", "approved", "rejected"
+	ApprovedBy string     `json:"approved_by,omitempty"`
 	ApprovedAt *time.Time `json:"approved_at,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 // LeaveBalance 有給休暇残日数
 type LeaveBalance struct {
-	EmployeeID     string    `json:"employee_id"`
-	FiscalYear     int       `json:"fiscal_year"`
-	Granted        float64   `json:"granted"`          // 付与日数
-	Used           float64   `json:"used"`             // 使用日数
-	Remaining      float64   `json:"remaining"`        // 残日数
-	Carried        float64   `json:"carried"`          // 繰越日数
-	ExpiryDate     string    `json:"expiry_date"`      // 有効期限
-	UpdatedAt      time.Time `json:"updated_at"`
+	EmployeeID string    `json:"employee_id"`
+	FiscalYear int       `json:"fiscal_year"`
+	Granted    float64   `json:"granted"`     // 付与日数
+	Used       float64   `json:"used"`        // 使用日数
+	Remaining  float64   `json:"remaining"`   // 残日数
+	Carried    float64   `json:"carried"`     // 繰越日数
+	ExpiryDate string    `json:"expiry_date"` // 有効期限
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 // MonthlySummary 月次勤怠サマリー
@@ -164,21 +167,21 @@ type MonthlySummary struct {
 	LateNightMinutes int     `json:"late_night_minutes"` // 深夜労働
 	HolidayMinutes   int     `json:"holiday_minutes"`    // 休日労働
 	// 給与計算
-	BaseWage         float64 `json:"base_wage"`          // 基本給（概算）
-	OvertimePay      float64 `json:"overtime_pay"`       // 残業代
-	TotalWage        float64 `json:"total_wage"`         // 合計
+	BaseWage    float64 `json:"base_wage"`    // 基本給（概算）
+	OvertimePay float64 `json:"overtime_pay"` // 残業代
+	TotalWage   float64 `json:"total_wage"`   // 合計
 	// 労務管理アラート
-	Alerts           []string `json:"alerts,omitempty"`  // 過労・未取得等の警告
+	Alerts []string `json:"alerts,omitempty"` // 過労・未取得等の警告
 }
 
 // OvertimeDetail 残業明細
 type OvertimeDetail struct {
-	Date            string  `json:"date"`
-	WorkHours       float64 `json:"work_hours"`
-	OvertimeHours   float64 `json:"overtime_hours"`
-	LateNightHours  float64 `json:"late_night_hours"`
-	IsHoliday       bool    `json:"is_holiday"`
-	OvertimePay     float64 `json:"overtime_pay"`
+	Date           string  `json:"date"`
+	WorkHours      float64 `json:"work_hours"`
+	OvertimeHours  float64 `json:"overtime_hours"`
+	LateNightHours float64 `json:"late_night_hours"`
+	IsHoliday      bool    `json:"is_holiday"`
+	OvertimePay    float64 `json:"overtime_pay"`
 }
 
 // ─────────────────────────────────────────────
@@ -195,13 +198,15 @@ type Store struct {
 	departments   map[string]*Department
 }
 
-var db = &Store{
-	employees:     make(map[string]*Employee),
-	clockRecords:  []*ClockRecord{},
-	attendance:    make(map[string]*AttendanceRecord),
-	leaveRequests: make(map[string]*LeaveRequest),
-	leaveBalances: make(map[string]*LeaveBalance),
-	departments:   make(map[string]*Department),
+func newStore() *Store {
+	return &Store{
+		employees:     make(map[string]*Employee),
+		clockRecords:  []*ClockRecord{},
+		attendance:    make(map[string]*AttendanceRecord),
+		leaveRequests: make(map[string]*LeaveRequest),
+		leaveBalances: make(map[string]*LeaveBalance),
+		departments:   make(map[string]*Department),
+	}
 }
 
 func attendanceKey(employeeID, date string) string {
@@ -216,7 +221,7 @@ func leaveBalanceKey(employeeID string, year int) string {
 // Seed Data
 // ─────────────────────────────────────────────
 
-func seedData() {
+func (db *Store) seedData() {
 	jst, _ := time.LoadLocation("Asia/Tokyo")
 	now := time.Now().In(jst)
 
@@ -271,7 +276,7 @@ func seedData() {
 	}
 
 	// Seed attendance for current month
-	seedAttendance(now)
+	db.seedAttendance(now)
 
 	// Seed leave balances
 	year := now.Year()
@@ -291,7 +296,7 @@ func seedData() {
 	log.Printf("シードデータ読み込み完了: 従業員 %d 名, 勤怠記録 %d 件", len(db.employees), len(db.attendance))
 }
 
-func seedAttendance(now time.Time) {
+func (db *Store) seedAttendance(now time.Time) {
 	jst := now.Location()
 	year, month := now.Year(), now.Month()
 	empIDs := []string{"emp-001", "emp-002", "emp-003", "emp-004", "emp-005"}
@@ -512,11 +517,11 @@ func calcOvertimePay(workMins, overtimeMins, lateNightMins int, hourlyWage float
 	// Simplified: apply 1.35× rate to late-night hours
 	lateNightPay := float64(lateNightMins) / 60 * hourlyWage * (OvertimeRateLate - 1.0)
 
-	return math.Round(regularPay+overtimePay+lateNightPay)
+	return math.Round(regularPay + overtimePay + lateNightPay)
 }
 
 // buildMonthlySummary aggregates attendance for a given month
-func buildMonthlySummary(empID string, year, month int) (*MonthlySummary, error) {
+func (db *Store) buildMonthlySummary(empID string, year, month int) (*MonthlySummary, error) {
 	db.mu.RLock()
 	defer db.mu.RUnlock()
 
@@ -652,18 +657,7 @@ func parseDateParam(s string) (time.Time, error) {
 // Employee Handlers
 // ─────────────────────────────────────────────
 
-func handleEmployees(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodGet:
-		listEmployees(w, r)
-	case http.MethodPost:
-		createEmployee(w, r)
-	default:
-		writeError(w, 405, "method_not_allowed", "許可されていないメソッドです")
-	}
-}
-
-func listEmployees(w http.ResponseWriter, r *http.Request) {
+func (db *Store) listEmployees(w http.ResponseWriter, r *http.Request) {
 	db.mu.RLock()
 	defer db.mu.RUnlock()
 
@@ -686,10 +680,15 @@ func listEmployees(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func createEmployee(w http.ResponseWriter, r *http.Request) {
+func (db *Store) createEmployee(w http.ResponseWriter, r *http.Request) {
 	var emp Employee
-	if err := json.NewDecoder(r.Body).Decode(&emp); err != nil {
+	if err := httpkit.Decode(r, &emp); err != nil {
 		writeError(w, 400, "invalid_json", "JSONの形式が正しくありません")
+		return
+	}
+	emp.Name = strings.TrimSpace(emp.Name)
+	if emp.HourlyWage < 0 {
+		writeError(w, 400, "invalid_wage", "Wage cannot be negative")
 		return
 	}
 	if emp.Name == "" {
@@ -711,9 +710,9 @@ func createEmployee(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 201, emp)
 }
 
-func handleEmployee(w http.ResponseWriter, r *http.Request, id string) {
+func (db *Store) handleEmployee(w http.ResponseWriter, r *http.Request, id string) {
 	switch r.Method {
-	case http.MethodGet:
+	case http.MethodGet, http.MethodHead:
 		db.mu.RLock()
 		emp, ok := db.employees[id]
 		db.mu.RUnlock()
@@ -732,8 +731,12 @@ func handleEmployee(w http.ResponseWriter, r *http.Request, id string) {
 			return
 		}
 		var update Employee
-		if err := json.NewDecoder(r.Body).Decode(&update); err != nil {
+		if err := httpkit.Decode(r, &update); err != nil {
 			writeError(w, 400, "invalid_json", "JSONの形式が正しくありません")
+			return
+		}
+		if update.HourlyWage < 0 {
+			writeError(w, 400, "invalid_wage", "Wage cannot be negative")
 			return
 		}
 		if update.Name != "" {
@@ -759,7 +762,7 @@ func handleEmployee(w http.ResponseWriter, r *http.Request, id string) {
 // Clock In/Out Handlers
 // ─────────────────────────────────────────────
 
-func handleClock(w http.ResponseWriter, r *http.Request) {
+func (db *Store) handleClock(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(204)
 		return
@@ -771,17 +774,21 @@ func handleClock(w http.ResponseWriter, r *http.Request) {
 
 	var req struct {
 		EmployeeID string `json:"employee_id"`
-		Type       string `json:"type"` // clock_in, clock_out, break_start, break_end
+		Type       string `json:"type"`                // clock_in, clock_out, break_start, break_end
 		Timestamp  string `json:"timestamp,omitempty"` // optional, defaults to now
 		Location   string `json:"location,omitempty"`
 		Note       string `json:"note,omitempty"`
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := httpkit.Decode(r, &req); err != nil {
 		writeError(w, 400, "invalid_json", "JSONの形式が正しくありません")
 		return
 	}
 
+	if p := actor(r); p.Role == "employee" && (p.ID != req.EmployeeID || req.Timestamp != "") {
+		forbidden(w)
+		return
+	}
 	validTypes := map[string]bool{
 		"clock_in": true, "clock_out": true,
 		"break_start": true, "break_end": true,
@@ -876,7 +883,7 @@ func handleClock(w http.ResponseWriter, r *http.Request) {
 // Attendance Handlers
 // ─────────────────────────────────────────────
 
-func handleAttendance(w http.ResponseWriter, r *http.Request) {
+func (db *Store) handleAttendance(w http.ResponseWriter, r *http.Request) {
 	empID := r.URL.Query().Get("employee_id")
 	dateStr := r.URL.Query().Get("date")
 	monthStr := r.URL.Query().Get("month") // YYYY-MM
@@ -949,18 +956,18 @@ func handleAttendance(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, 200, map[string]interface{}{
-		"employee_id":         empID,
-		"month":               monthStr,
-		"records":             records,
-		"count":               len(records),
-		"total_work_time":     minsToHHMM(totalWork),
-		"total_overtime":      minsToHHMM(totalOT),
-		"total_work_minutes":  totalWork,
+		"employee_id":            empID,
+		"month":                  monthStr,
+		"records":                records,
+		"count":                  len(records),
+		"total_work_time":        minsToHHMM(totalWork),
+		"total_overtime":         minsToHHMM(totalOT),
+		"total_work_minutes":     totalWork,
 		"total_overtime_minutes": totalOT,
 	})
 }
 
-func handleAttendanceUpdate(w http.ResponseWriter, r *http.Request, empID, dateStr string) {
+func (db *Store) handleAttendanceUpdate(w http.ResponseWriter, r *http.Request, empID, dateStr string) {
 	if r.Method != http.MethodPut && r.Method != http.MethodPatch {
 		writeError(w, 405, "method_not_allowed", "PUT/PATCHのみ対応")
 		return
@@ -973,41 +980,52 @@ func handleAttendanceUpdate(w http.ResponseWriter, r *http.Request, empID, dateS
 		Status       string `json:"status"`
 		Note         string `json:"note"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := httpkit.Decode(r, &req); err != nil {
 		writeError(w, 400, "invalid_json", "JSONの形式が正しくありません")
 		return
 	}
 
 	jst, _ := time.LoadLocation("Asia/Tokyo")
+	if _, err := parseDateParam(dateStr); err != nil || req.BreakMinutes < 0 || req.BreakMinutes >= 1440 {
+		writeError(w, 400, "invalid_attendance", "Invalid date or break duration")
+		return
+	}
+	switch AttendanceStatus(req.Status) {
+	case "", StatusPresent, StatusAbsent, StatusLeave, StatusHalfLeave, StatusHoliday, StatusRemote, StatusOvertime:
+	default:
+		writeError(w, 400, "invalid_status", "Invalid attendance status")
+		return
+	}
 	db.mu.Lock()
 	defer db.mu.Unlock()
-
+	if db.employees[empID] == nil {
+		writeError(w, 404, "employee_not_found", "Unknown employee")
+		return
+	}
 	key := attendanceKey(empID, dateStr)
-	att, exists := db.attendance[key]
-	if !exists {
-		att = &AttendanceRecord{
-			ID:         fmt.Sprintf("att-%s-%s", empID, dateStr),
-			EmployeeID: empID,
-			Date:       dateStr,
-			CreatedAt:  time.Now(),
-		}
-		db.attendance[key] = att
+	att := &AttendanceRecord{ID: fmt.Sprintf("att-%s-%s", empID, dateStr), EmployeeID: empID, Date: dateStr, CreatedAt: time.Now()}
+	if old := db.attendance[key]; old != nil {
+		*att = *old
 	}
-
-	if req.ClockIn != "" {
-		if t, err := time.Parse("15:04", req.ClockIn); err == nil {
-			d, _ := time.Parse("2006-01-02", dateStr)
-			ts := time.Date(d.Year(), d.Month(), d.Day(), t.Hour(), t.Minute(), 0, 0, jst)
-			att.ClockIn = &ts
+	for _, entry := range []struct {
+		value  string
+		target **time.Time
+	}{{req.ClockIn, &att.ClockIn}, {req.ClockOut, &att.ClockOut}} {
+		if entry.value == "" {
+			continue
 		}
-	}
-	if req.ClockOut != "" {
-		if t, err := time.Parse("15:04", req.ClockOut); err == nil {
-			d, _ := time.Parse("2006-01-02", dateStr)
-			ts := time.Date(d.Year(), d.Month(), d.Day(), t.Hour(), t.Minute(), 0, 0, jst)
-			att.ClockOut = &ts
+		ts, err := time.ParseInLocation("2006-01-02 15:04", dateStr+" "+entry.value, jst)
+		if err != nil {
+			writeError(w, 400, "invalid_time", "Use HH:MM")
+			return
 		}
+		*entry.target = &ts
 	}
+	if att.ClockIn != nil && att.ClockOut != nil && !att.ClockOut.After(*att.ClockIn) {
+		writeError(w, 400, "invalid_time", "Clock-out must follow clock-in")
+		return
+	}
+	db.attendance[key] = att
 	if req.BreakMinutes > 0 {
 		att.BreakMinutes = req.BreakMinutes
 	}
@@ -1033,18 +1051,7 @@ func handleAttendanceUpdate(w http.ResponseWriter, r *http.Request, empID, dateS
 // Leave / 有給休暇 Handlers
 // ─────────────────────────────────────────────
 
-func handleLeave(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodGet:
-		listLeaveRequests(w, r)
-	case http.MethodPost:
-		createLeaveRequest(w, r)
-	default:
-		writeError(w, 405, "method_not_allowed", "許可されていないメソッドです")
-	}
-}
-
-func listLeaveRequests(w http.ResponseWriter, r *http.Request) {
+func (db *Store) listLeaveRequests(w http.ResponseWriter, r *http.Request) {
 	empID := r.URL.Query().Get("employee_id")
 	status := r.URL.Query().Get("status")
 
@@ -1066,12 +1073,18 @@ func listLeaveRequests(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, map[string]interface{}{"count": len(list), "requests": list})
 }
 
-func createLeaveRequest(w http.ResponseWriter, r *http.Request) {
+func (db *Store) createLeaveRequest(w http.ResponseWriter, r *http.Request) {
 	var req LeaveRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := httpkit.Decode(r, &req); err != nil {
 		writeError(w, 400, "invalid_json", "JSONの形式が正しくありません")
 		return
 	}
+	if p := actor(r); p.Role == "employee" && p.ID != req.EmployeeID {
+		forbidden(w)
+		return
+	}
+	req.ApprovedBy = ""
+	req.ApprovedAt = nil
 	if req.EmployeeID == "" || req.StartDate == "" {
 		writeError(w, 400, "missing_fields", "employee_id と start_date は必須です")
 		return
@@ -1088,12 +1101,38 @@ func createLeaveRequest(w http.ResponseWriter, r *http.Request) {
 	if req.EndDate == "" {
 		req.EndDate = req.StartDate
 	}
-	if req.Days <= 0 {
-		req.Days = 1
+	start, e1 := parseDateParam(req.StartDate)
+	end, e2 := parseDateParam(req.EndDate)
+	if e1 != nil || e2 != nil || end.Before(start) || start.Year() != end.Year() {
+		writeError(w, 400, "invalid_dates", "Use an ordered range within one calendar year")
+		return
 	}
-	if string(req.Type) == "" {
+	if req.Type == "" {
 		req.Type = LeaveTypeAnnual
 	}
+	var days float64
+	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
+		if d.Weekday() != time.Saturday && d.Weekday() != time.Sunday {
+			days++
+		}
+	}
+	switch req.Type {
+	case LeaveTypeHalfAM, LeaveTypeHalfPM:
+		if !start.Equal(end) {
+			writeError(w, 400, "invalid_dates", "Half-day leave requires a single date")
+			return
+		}
+		days /= 2
+	case LeaveTypeAnnual, LeaveTypeSick, LeaveTypeSpecial, LeaveTypeMaternity:
+	default:
+		writeError(w, 400, "invalid_type", "Invalid leave type")
+		return
+	}
+	if days == 0 || (req.Days != 0 && req.Days != days) {
+		writeError(w, 400, "invalid_days", "Days must match the requested weekdays")
+		return
+	}
+	req.Days = days
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
@@ -1107,7 +1146,7 @@ func createLeaveRequest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 201, req)
 }
 
-func handleLeaveApprove(w http.ResponseWriter, r *http.Request, id string) {
+func (db *Store) handleLeaveApprove(w http.ResponseWriter, r *http.Request, id string) {
 	if r.Method != http.MethodPost {
 		writeError(w, 405, "method_not_allowed", "POSTのみ対応")
 		return
@@ -1117,7 +1156,10 @@ func handleLeaveApprove(w http.ResponseWriter, r *http.Request, id string) {
 		Action     string `json:"action"` // "approve" or "reject"
 		ApprovedBy string `json:"approved_by"`
 	}
-	json.NewDecoder(r.Body).Decode(&body)
+	if err := httpkit.Decode(r, &body); err != nil || (body.Action != "approve" && body.Action != "reject") {
+		writeError(w, http.StatusBadRequest, "invalid_action", "approve または reject を指定してください")
+		return
+	}
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
@@ -1128,16 +1170,66 @@ func handleLeaveApprove(w http.ResponseWriter, r *http.Request, id string) {
 		return
 	}
 
+	if p := actor(r); p.ID != "" {
+		if p.ID == req.EmployeeID {
+			forbidden(w)
+			return
+		}
+		body.ApprovedBy = p.ID
+	}
+	if req.Status != "pending" {
+		writeError(w, http.StatusConflict, "leave_already_decided", "この申請は処理済みです")
+		return
+	}
+
 	now := time.Now()
 	if body.Action == "approve" {
+		start, startErr := parseDateParam(req.StartDate)
+		end, endErr := parseDateParam(req.EndDate)
+		if startErr != nil || endErr != nil || end.Before(start) {
+			writeError(w, http.StatusBadRequest, "invalid_dates", "休暇期間が正しくありません")
+			return
+		}
+		if start.Year() != end.Year() {
+			writeError(w, 400, "invalid_dates", "Leave must be in one calendar year")
+			return
+		}
+		for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
+			if d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
+				continue
+			}
+			if old := db.attendance[attendanceKey(req.EmployeeID, d.Format(time.DateOnly))]; old != nil && (old.ClockIn != nil || old.ClockOut != nil || old.Status == StatusLeave || old.Status == StatusHalfLeave) {
+				writeError(w, 409, "attendance_conflict", "Existing attendance or leave conflicts with request")
+				return
+			}
+		}
+		if req.Type == LeaveTypeAnnual || req.Type == LeaveTypeHalfAM || req.Type == LeaveTypeHalfPM {
+			key := leaveBalanceKey(req.EmployeeID, start.Year())
+			bal := db.leaveBalances[key]
+			if bal == nil {
+				emp := db.employees[req.EmployeeID]
+				if emp == nil {
+					writeError(w, 404, "employee_not_found", "Unknown employee")
+					return
+				}
+				granted := calcPaidLeaveEntitlement(emp.HireDate)
+				bal = &LeaveBalance{EmployeeID: req.EmployeeID, FiscalYear: start.Year(), Granted: granted, Remaining: granted}
+			}
+			if bal.Remaining < req.Days {
+				writeError(w, 409, "insufficient_balance", "Not enough annual leave")
+				return
+			}
+			bal.Used += req.Days
+			bal.Remaining -= req.Days
+			bal.UpdatedAt = now
+			db.leaveBalances[key] = bal
+		}
 		req.Status = "approved"
 		req.ApprovedBy = body.ApprovedBy
 		req.ApprovedAt = &now
 
 		// Update attendance records for each leave day
 		jst, _ := time.LoadLocation("Asia/Tokyo")
-		start, _ := parseDateParam(req.StartDate)
-		end, _ := parseDateParam(req.EndDate)
 		for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
 			if d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
 				continue
@@ -1159,17 +1251,6 @@ func handleLeaveApprove(w http.ResponseWriter, r *http.Request, id string) {
 			}
 		}
 
-		// Update leave balance
-		year := time.Now().Year()
-		key := leaveBalanceKey(req.EmployeeID, year)
-		if bal, ok := db.leaveBalances[key]; ok {
-			bal.Used += req.Days
-			bal.Remaining -= req.Days
-			if bal.Remaining < 0 {
-				bal.Remaining = 0
-			}
-			bal.UpdatedAt = now
-		}
 	} else {
 		req.Status = "rejected"
 	}
@@ -1178,7 +1259,7 @@ func handleLeaveApprove(w http.ResponseWriter, r *http.Request, id string) {
 	writeJSON(w, 200, req)
 }
 
-func handleLeaveBalance(w http.ResponseWriter, r *http.Request) {
+func (db *Store) handleLeaveBalance(w http.ResponseWriter, r *http.Request) {
 	empID := r.URL.Query().Get("employee_id")
 	if empID == "" {
 		// Return all balances
@@ -1209,12 +1290,12 @@ func handleLeaveBalance(w http.ResponseWriter, r *http.Request) {
 		// Calculate entitlement from hire date
 		granted := calcPaidLeaveEntitlement(emp.HireDate)
 		writeJSON(w, 200, map[string]interface{}{
-			"employee_id":  empID,
-			"fiscal_year":  year,
-			"granted":      granted,
-			"used":         0,
-			"remaining":    granted,
-			"entitlement":  fmt.Sprintf("勤続%.1f年 → 年次有給付与 %.0f日", time.Since(emp.HireDate).Hours()/24/365, granted),
+			"employee_id": empID,
+			"fiscal_year": year,
+			"granted":     granted,
+			"used":        0,
+			"remaining":   granted,
+			"entitlement": fmt.Sprintf("勤続%.1f年 → 年次有給付与 %.0f日", time.Since(emp.HireDate).Hours()/24/365, granted),
 		})
 		return
 	}
@@ -1226,7 +1307,7 @@ func handleLeaveBalance(w http.ResponseWriter, r *http.Request) {
 // Summary / Report Handlers
 // ─────────────────────────────────────────────
 
-func handleMonthlySummary(w http.ResponseWriter, r *http.Request) {
+func (db *Store) handleMonthlySummary(w http.ResponseWriter, r *http.Request) {
 	empID := r.URL.Query().Get("employee_id")
 	monthStr := r.URL.Query().Get("month")
 
@@ -1244,7 +1325,7 @@ func handleMonthlySummary(w http.ResponseWriter, r *http.Request) {
 
 	if empID != "" {
 		// Single employee
-		summary, err := buildMonthlySummary(empID, year, month)
+		summary, err := db.buildMonthlySummary(empID, year, month)
 		if err != nil {
 			writeError(w, 404, "not_found", err.Error())
 			return
@@ -1264,7 +1345,7 @@ func handleMonthlySummary(w http.ResponseWriter, r *http.Request) {
 
 	var summaries []*MonthlySummary
 	for _, id := range empIDs {
-		s, err := buildMonthlySummary(id, year, month)
+		s, err := db.buildMonthlySummary(id, year, month)
 		if err == nil {
 			summaries = append(summaries, s)
 		}
@@ -1279,17 +1360,17 @@ func handleMonthlySummary(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, 200, map[string]interface{}{
-		"year":                  year,
-		"month":                 month,
-		"employee_count":        len(summaries),
+		"year":                   year,
+		"month":                  month,
+		"employee_count":         len(summaries),
 		"total_overtime_minutes": totalOT,
-		"total_overtime":        minsToHHMM(totalOT),
-		"alert_count":           totalAlerts,
-		"summaries":             summaries,
+		"total_overtime":         minsToHHMM(totalOT),
+		"alert_count":            totalAlerts,
+		"summaries":              summaries,
 	})
 }
 
-func handleOvertimeReport(w http.ResponseWriter, r *http.Request) {
+func (db *Store) handleOvertimeReport(w http.ResponseWriter, r *http.Request) {
 	empID := r.URL.Query().Get("employee_id")
 	monthStr := r.URL.Query().Get("month")
 
@@ -1348,21 +1429,21 @@ func handleOvertimeReport(w http.ResponseWriter, r *http.Request) {
 	db.mu.RUnlock()
 
 	writeJSON(w, 200, map[string]interface{}{
-		"employee_id":     empID,
-		"employee_name":   emp.Name,
-		"year":            year,
-		"month":           month,
-		"details":         details,
-		"total_overtime":  minsToHHMM(totalOT),
+		"employee_id":      empID,
+		"employee_name":    emp.Name,
+		"year":             year,
+		"month":            month,
+		"details":          details,
+		"total_overtime":   minsToHHMM(totalOT),
 		"total_late_night": minsToHHMM(totalLN),
-		"total_pay":       totalPay,
-		"overtime_rate":   OvertimeRateLegal,
-		"late_night_rate": OvertimeRateLate,
-		"hourly_wage":     emp.HourlyWage,
+		"total_pay":        totalPay,
+		"overtime_rate":    OvertimeRateLegal,
+		"late_night_rate":  OvertimeRateLate,
+		"hourly_wage":      emp.HourlyWage,
 	})
 }
 
-func handleStats(w http.ResponseWriter, r *http.Request) {
+func (db *Store) handleStats(w http.ResponseWriter, r *http.Request) {
 	db.mu.RLock()
 	defer db.mu.RUnlock()
 
@@ -1386,14 +1467,14 @@ func handleStats(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, 200, map[string]interface{}{
-		"total_employees":     totalEmp,
-		"total_attendance":    totalAtt,
+		"total_employees":      totalEmp,
+		"total_attendance":     totalAtt,
 		"total_leave_requests": totalLeave,
 		"today": map[string]interface{}{
-			"date":          today,
-			"present":       todayPresent,
-			"on_leave":      todayLeave,
-			"absent":        totalEmp - todayPresent - todayLeave,
+			"date":     today,
+			"present":  todayPresent,
+			"on_leave": todayLeave,
+			"absent":   totalEmp - todayPresent - todayLeave,
 		},
 		"overtime_rate":    OvertimeRateLegal,
 		"late_night_rate":  OvertimeRateLate,
@@ -1405,119 +1486,3 @@ func handleStats(w http.ResponseWriter, r *http.Request) {
 // ─────────────────────────────────────────────
 // Router
 // ─────────────────────────────────────────────
-
-func logging(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		start := time.Now()
-		if r.Method == http.MethodOptions {
-			w.Header().Set("Access-Control-Allow-Origin", "*")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-			w.WriteHeader(204)
-			return
-		}
-		next(w, r)
-		log.Printf("[%s] %s — %v", r.Method, r.URL.Path, time.Since(start))
-	}
-}
-
-func main() {
-	seedData()
-
-	mux := http.NewServeMux()
-
-	// Employees
-	mux.HandleFunc("/api/v1/employees", logging(handleEmployees))
-	mux.HandleFunc("/api/v1/employees/", logging(func(w http.ResponseWriter, r *http.Request) {
-		id := strings.TrimPrefix(r.URL.Path, "/api/v1/employees/")
-		if id == "" {
-			handleEmployees(w, r)
-			return
-		}
-		handleEmployee(w, r, id)
-	}))
-
-	// Clock in/out
-	mux.HandleFunc("/api/v1/clock", logging(handleClock))
-
-	// Attendance
-	mux.HandleFunc("/api/v1/attendance", logging(handleAttendance))
-	mux.HandleFunc("/api/v1/attendance/", logging(func(w http.ResponseWriter, r *http.Request) {
-		// /api/v1/attendance/:empID/:date
-		path := strings.TrimPrefix(r.URL.Path, "/api/v1/attendance/")
-		parts := strings.Split(path, "/")
-		if len(parts) == 2 {
-			handleAttendanceUpdate(w, r, parts[0], parts[1])
-			return
-		}
-		handleAttendance(w, r)
-	}))
-
-	// Leave / 有給
-	mux.HandleFunc("/api/v1/leave", logging(handleLeave))
-	mux.HandleFunc("/api/v1/leave/balance", logging(handleLeaveBalance))
-	mux.HandleFunc("/api/v1/leave/", logging(func(w http.ResponseWriter, r *http.Request) {
-		path := strings.TrimPrefix(r.URL.Path, "/api/v1/leave/")
-		if strings.HasSuffix(path, "/approve") {
-			id := strings.TrimSuffix(path, "/approve")
-			handleLeaveApprove(w, r, id)
-			return
-		}
-		handleLeave(w, r)
-	}))
-
-	// Reports
-	mux.HandleFunc("/api/v1/reports/monthly", logging(handleMonthlySummary))
-	mux.HandleFunc("/api/v1/reports/overtime", logging(handleOvertimeReport))
-
-	// Stats
-	mux.HandleFunc("/api/v1/stats", logging(handleStats))
-
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, map[string]string{
-			"status":  "ok",
-			"service": "勤怠管理API",
-			"version": "1.0.0",
-		})
-	})
-
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		fmt.Fprintln(w, `勤怠管理API v1.0.0
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-従業員管理:
-  GET  /api/v1/employees                        従業員一覧
-  POST /api/v1/employees                        従業員登録
-  GET  /api/v1/employees/:id                    従業員詳細
-  PUT  /api/v1/employees/:id                    従業員更新
-
-打刻:
-  POST /api/v1/clock                            出勤・退勤・休憩打刻
-
-勤怠:
-  GET  /api/v1/attendance?employee_id=&month=   月次勤怠一覧
-  GET  /api/v1/attendance?employee_id=&date=    日次勤怠
-  PUT  /api/v1/attendance/:empID/:date          勤怠修正
-
-有給休暇:
-  GET  /api/v1/leave?employee_id=               有給申請一覧
-  POST /api/v1/leave                            有給申請
-  POST /api/v1/leave/:id/approve               承認・却下
-  GET  /api/v1/leave/balance?employee_id=       有給残高
-
-レポート:
-  GET  /api/v1/reports/monthly?employee_id=&month=  月次サマリー
-  GET  /api/v1/reports/overtime?employee_id=&month= 残業明細
-
-  GET  /api/v1/stats                            統計情報`)
-	})
-
-	port := ":8084"
-	log.Printf("勤怠管理API 起動中: http://localhost%s", port)
-	log.Fatal(http.ListenAndServe(port, mux))
-}

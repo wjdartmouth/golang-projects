@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -19,10 +20,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+	_ "time/tzdata"
 
 	"golang.org/x/net/html"
 	"golang.org/x/text/encoding/japanese"
 	"golang.org/x/text/transform"
+
+	"github.com/wjdartmouth/golang-projects/httpkit"
 )
 
 // ─────────────────────────────────────────────
@@ -93,17 +97,17 @@ type PlatformInfo struct {
 
 // TrackedProduct is a product being monitored
 type TrackedProduct struct {
-	ID           string    `json:"id"`
-	Name         string    `json:"name"`
-	NameJa       string    `json:"name_ja,omitempty"`
-	Category     string    `json:"category"`
-	ImageURL     string    `json:"image_url,omitempty"`
-	TargetPrice  int       `json:"target_price,omitempty"` // Alert if price drops below this (円)
-	AlertPct     float64   `json:"alert_pct,omitempty"`    // Alert if drops by this % from peak
-	Tags         []string  `json:"tags,omitempty"`
-	IsActive     bool      `json:"is_active"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	NameJa      string    `json:"name_ja,omitempty"`
+	Category    string    `json:"category"`
+	ImageURL    string    `json:"image_url,omitempty"`
+	TargetPrice int       `json:"target_price,omitempty"` // Alert if price drops below this (円)
+	AlertPct    float64   `json:"alert_pct,omitempty"`    // Alert if drops by this % from peak
+	Tags        []string  `json:"tags,omitempty"`
+	IsActive    bool      `json:"is_active"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 
 	// Per-platform listings
 	Listings []ProductListing `json:"listings"`
@@ -111,15 +115,15 @@ type TrackedProduct struct {
 
 // ProductListing tracks a product on a specific platform
 type ProductListing struct {
-	ProductID    string    `json:"product_id"`
-	Platform     Platform  `json:"platform"`
-	URL          string    `json:"url"`
-	ShopName     string    `json:"shop_name,omitempty"`
-	SKU          string    `json:"sku,omitempty"`
-	IsActive     bool      `json:"is_active"`
-	LastChecked  time.Time `json:"last_checked"`
-	LastError    string    `json:"last_error,omitempty"`
-	CheckCount   int       `json:"check_count"`
+	ProductID   string    `json:"product_id"`
+	Platform    Platform  `json:"platform"`
+	URL         string    `json:"url"`
+	ShopName    string    `json:"shop_name,omitempty"`
+	SKU         string    `json:"sku,omitempty"`
+	IsActive    bool      `json:"is_active"`
+	LastChecked time.Time `json:"last_checked"`
+	LastError   string    `json:"last_error,omitempty"`
+	CheckCount  int       `json:"check_count"`
 }
 
 // PricePoint is a single price observation
@@ -127,8 +131,8 @@ type PricePoint struct {
 	ID          string    `json:"id"`
 	ProductID   string    `json:"product_id"`
 	Platform    Platform  `json:"platform"`
-	Price       int       `json:"price"`        // 円 (tax-included)
-	PriceTaxEx  int       `json:"price_tax_ex"` // 税抜価格
+	Price       int       `json:"price"`            // 円 (tax-included)
+	PriceTaxEx  int       `json:"price_tax_ex"`     // 税抜価格
 	Points      int       `json:"points,omitempty"` // 楽天ポイント etc.
 	IsAvailable bool      `json:"is_available"`
 	IsSale      bool      `json:"is_sale"`
@@ -170,19 +174,19 @@ type ScrapeStat struct {
 
 // PriceSummary aggregates price history for a product/platform
 type PriceSummary struct {
-	ProductID    string   `json:"product_id"`
-	Platform     Platform `json:"platform"`
-	CurrentPrice int      `json:"current_price"`
-	AllTimeHigh  int      `json:"all_time_high"`
-	AllTimeLow   int      `json:"all_time_low"`
-	AvgPrice     int      `json:"avg_price"`
+	ProductID    string       `json:"product_id"`
+	Platform     Platform     `json:"platform"`
+	CurrentPrice int          `json:"current_price"`
+	AllTimeHigh  int          `json:"all_time_high"`
+	AllTimeLow   int          `json:"all_time_low"`
+	AvgPrice     int          `json:"avg_price"`
 	PriceHistory []PricePoint `json:"price_history"`
-	Change24h    int      `json:"change_24h"`
-	ChangePct24h float64  `json:"change_pct_24h"`
-	Change7d     int      `json:"change_7d"`
-	ChangePct7d  float64  `json:"change_pct_7d"`
-	TrendDir     string   `json:"trend_dir"` // "up", "down", "flat"
-	DataPoints   int      `json:"data_points"`
+	Change24h    int          `json:"change_24h"`
+	ChangePct24h float64      `json:"change_pct_24h"`
+	Change7d     int          `json:"change_7d"`
+	ChangePct7d  float64      `json:"change_pct_7d"`
+	TrendDir     string       `json:"trend_dir"` // "up", "down", "flat"
+	DataPoints   int          `json:"data_points"`
 }
 
 // ─────────────────────────────────────────────
@@ -214,16 +218,21 @@ func histKey(productID string, platform Platform) string {
 
 // Scraper handles the actual HTTP fetch + price extraction
 type Scraper struct {
-	client    *http.Client
+	ctx        context.Context
+	client     *http.Client
 	userAgents []string
-	delay     time.Duration
+	delay      time.Duration
 }
 
 func newScraper() *Scraper {
 	return &Scraper{
+		ctx: context.Background(),
 		client: &http.Client{
 			Timeout: 15 * time.Second,
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if !allowedURL(req.URL, "") {
+					return fmt.Errorf("unsupported redirect")
+				}
 				if len(via) >= 5 {
 					return fmt.Errorf("too many redirects")
 				}
@@ -242,11 +251,19 @@ func newScraper() *Scraper {
 }
 
 func (s *Scraper) fetch(targetURL string) ([]byte, error) {
+	u, err := url.Parse(targetURL)
+	if err != nil || !allowedURL(u, "") {
+		return nil, fmt.Errorf("unsupported marketplace URL")
+	}
 	// Polite delay to avoid rate limiting
 	jitter := time.Duration(rand.Intn(1000)) * time.Millisecond
-	time.Sleep(s.delay + jitter)
+	select {
+	case <-s.ctx.Done():
+		return nil, s.ctx.Err()
+	case <-time.After(s.delay + jitter):
+	}
 
-	req, err := http.NewRequest("GET", targetURL, nil)
+	req, err := http.NewRequestWithContext(s.ctx, "GET", targetURL, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +273,6 @@ func (s *Scraper) fetch(targetURL string) ([]byte, error) {
 	req.Header.Set("User-Agent", ua)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8")
 	req.Header.Set("Accept-Language", "ja-JP,ja;q=0.9,en-US;q=0.8,en;q=0.7")
-	req.Header.Set("Accept-Encoding", "gzip, deflate, br")
 	req.Header.Set("Cache-Control", "no-cache")
 	req.Header.Set("Referer", "https://www.google.co.jp/")
 
@@ -275,7 +291,11 @@ func (s *Scraper) fetch(targetURL string) ([]byte, error) {
 
 	// Detect charset and handle Shift-JIS (common on older Japanese sites)
 	contentType := resp.Header.Get("Content-Type")
-	body, err := io.ReadAll(resp.Body)
+	const maxPage = 8 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxPage+1))
+	if len(body) > maxPage {
+		return nil, fmt.Errorf("marketplace page exceeds 8 MiB")
+	}
 	if err != nil {
 		return nil, fmt.Errorf("body read error: %w", err)
 	}
@@ -718,14 +738,27 @@ func (s *Scraper) ScrapeProduct(listing ProductListing) (*PricePoint, error) {
 // Alert Engine
 // ─────────────────────────────────────────────
 
-// checkAlerts evaluates whether a new price point triggers any alerts
-func checkAlerts(product *TrackedProduct, pp *PricePoint) *PriceAlert {
-	key := histKey(product.ID, pp.Platform)
+// recordPriceLocked compares against prior observations and publishes the
+// price and any alert together. The caller holds the store's write lock.
+func (s *PriceStore) recordPriceLocked(product *TrackedProduct, listing ProductListing, pp *PricePoint) *PriceAlert {
+	pp.ID = fmt.Sprintf("pp-%d", time.Now().UnixNano())
+	pp.ProductID = product.ID
+	key := histKey(product.ID, listing.Platform)
+	history := s.history[key]
+	alert := checkAlerts(product, pp, history)
+	if alert != nil {
+		alert.URL = listing.URL
+		s.alerts = append(s.alerts, alert)
+	}
+	history = append(history, *pp)
+	if len(history) > 500 {
+		history = history[len(history)-500:]
+	}
+	s.history[key] = history
+	return alert
+}
 
-	store.mu.RLock()
-	history := store.history[key]
-	store.mu.RUnlock()
-
+func checkAlerts(product *TrackedProduct, pp *PricePoint, history []PricePoint) *PriceAlert {
 	if len(history) == 0 {
 		return nil // No history to compare against
 	}
@@ -825,7 +858,10 @@ func buildSummary(productID string, platform Platform) PriceSummary {
 	store.mu.RLock()
 	history := store.history[key]
 	store.mu.RUnlock()
+	return summarizeHistory(productID, platform, history)
+}
 
+func summarizeHistory(productID string, platform Platform, history []PricePoint) PriceSummary {
 	summary := PriceSummary{
 		ProductID:    productID,
 		Platform:     platform,
@@ -916,18 +952,21 @@ func max(a, b int) int {
 
 // Scheduler runs periodic price checks
 type Scheduler struct {
-	scraper   *Scraper
-	interval  time.Duration
-	stopCh    chan struct{}
-	running   bool
-	mu        sync.Mutex
+	scraper  *Scraper
+	interval time.Duration
+	cancel   context.CancelFunc
+	workers  sync.WaitGroup
+	running  bool
+	mu       sync.Mutex
 }
 
 func newScheduler(scraper *Scraper, interval time.Duration) *Scheduler {
+	ctx, cancel := context.WithCancel(context.Background())
+	scraper.ctx = ctx
 	return &Scheduler{
 		scraper:  scraper,
 		interval: interval,
-		stopCh:   make(chan struct{}),
+		cancel:   cancel,
 	}
 }
 
@@ -940,7 +979,7 @@ func (sc *Scheduler) Start() {
 	sc.running = true
 	sc.mu.Unlock()
 
-	go func() {
+	sc.workers.Go(func() {
 		log.Printf("スケジューラー開始: チェック間隔 %v", sc.interval)
 		// Initial run
 		sc.runChecks()
@@ -952,16 +991,17 @@ func (sc *Scheduler) Start() {
 			select {
 			case <-ticker.C:
 				sc.runChecks()
-			case <-sc.stopCh:
+			case <-sc.scraper.ctx.Done():
 				log.Println("スケジューラー停止")
 				return
 			}
 		}
-	}()
+	})
 }
 
 func (sc *Scheduler) Stop() {
-	close(sc.stopCh)
+	sc.cancel()
+	sc.workers.Wait()
 }
 
 func (sc *Scheduler) runChecks() {
@@ -976,6 +1016,9 @@ func (sc *Scheduler) runChecks() {
 
 	for _, product := range products {
 		for _, listing := range product.Listings {
+			if sc.scraper.ctx.Err() != nil {
+				return
+			}
 			if !listing.IsActive {
 				continue
 			}
@@ -1016,16 +1059,7 @@ func (sc *Scheduler) runChecks() {
 
 			stat.Success++
 
-			// Set IDs
-			pp.ID = fmt.Sprintf("pp-%d", time.Now().UnixNano())
-			pp.ProductID = product.ID
-
-			// Append to history (keep last 90 days / 500 points)
-			key := histKey(product.ID, listing.Platform)
-			store.history[key] = append(store.history[key], *pp)
-			if len(store.history[key]) > 500 {
-				store.history[key] = store.history[key][len(store.history[key])-500:]
-			}
+			alert := store.recordPriceLocked(product, listing, pp)
 
 			// Update listing
 			for i := range product.Listings {
@@ -1039,12 +1073,7 @@ func (sc *Scheduler) runChecks() {
 
 			store.mu.Unlock()
 
-			// Check alerts (outside lock)
-			if alert := checkAlerts(product, pp); alert != nil {
-				alert.URL = listing.URL
-				store.mu.Lock()
-				store.alerts = append(store.alerts, alert)
-				store.mu.Unlock()
+			if alert != nil {
 				log.Printf("🔔 アラート: %s — %s", product.Name, alert.Message)
 			}
 
@@ -1065,7 +1094,7 @@ func seedData() {
 		{
 			ID: "prod-001", Name: "Sony WH-1000XM5", NameJa: "ソニー WH-1000XM5 ワイヤレスノイキャンヘッドホン",
 			Category: "ヘッドホン・イヤホン", AlertPct: 5, TargetPrice: 35000,
-			Tags: []string{"sony", "ヘッドホン", "ノイキャン", "ワイヤレス"},
+			Tags:     []string{"sony", "ヘッドホン", "ノイキャン", "ワイヤレス"},
 			IsActive: true, CreatedAt: now, UpdatedAt: now,
 			Listings: []ProductListing{
 				{ProductID: "prod-001", Platform: PlatformRakuten, URL: "https://item.rakuten.co.jp/edion/4548736132276/", IsActive: true},
@@ -1076,7 +1105,7 @@ func seedData() {
 		{
 			ID: "prod-002", Name: "Nintendo Switch 本体", NameJa: "Nintendo Switch（有機ELモデル）",
 			Category: "ゲーム機・本体", AlertPct: 3, TargetPrice: 30000,
-			Tags: []string{"nintendo", "switch", "ゲーム機"},
+			Tags:     []string{"nintendo", "switch", "ゲーム機"},
 			IsActive: true, CreatedAt: now, UpdatedAt: now,
 			Listings: []ProductListing{
 				{ProductID: "prod-002", Platform: PlatformRakuten, URL: "https://item.rakuten.co.jp/yodobashi/4902370548495/", IsActive: true},
@@ -1088,7 +1117,7 @@ func seedData() {
 		{
 			ID: "prod-003", Name: "Apple iPhone 16 Pro", NameJa: "Apple iPhone 16 Pro 256GB",
 			Category: "スマートフォン", AlertPct: 5, TargetPrice: 140000,
-			Tags: []string{"apple", "iphone", "スマホ"},
+			Tags:     []string{"apple", "iphone", "スマホ"},
 			IsActive: true, CreatedAt: now, UpdatedAt: now,
 			Listings: []ProductListing{
 				{ProductID: "prod-003", Platform: PlatformRakuten, URL: "https://item.rakuten.co.jp/biccamera/0045400000000/", IsActive: true},
@@ -1098,7 +1127,7 @@ func seedData() {
 		{
 			ID: "prod-004", Name: "Dyson V15 Detect", NameJa: "ダイソン コードレス掃除機 V15 Detect",
 			Category: "家電・掃除機", AlertPct: 8, TargetPrice: 60000,
-			Tags: []string{"dyson", "掃除機", "コードレス"},
+			Tags:     []string{"dyson", "掃除機", "コードレス"},
 			IsActive: true, CreatedAt: now, UpdatedAt: now,
 			Listings: []ProductListing{
 				{ProductID: "prod-004", Platform: PlatformRakuten, URL: "https://item.rakuten.co.jp/dyson-jp/sv22ff/", IsActive: true},
@@ -1109,7 +1138,7 @@ func seedData() {
 		{
 			ID: "prod-005", Name: "LEGO テクニック ブガッティ", NameJa: "LEGO テクニック ブガッティ シロン 42083",
 			Category: "おもちゃ・ホビー", AlertPct: 10, TargetPrice: 35000,
-			Tags: []string{"lego", "テクニック"},
+			Tags:     []string{"lego", "テクニック"},
 			IsActive: true, CreatedAt: now, UpdatedAt: now,
 			Listings: []ProductListing{
 				{ProductID: "prod-005", Platform: PlatformRakuten, URL: "https://item.rakuten.co.jp/toysrus/5702016112603/", IsActive: true},
@@ -1203,25 +1232,25 @@ func seedData() {
 		{
 			ID: "alert-001", ProductID: "prod-001", ProductName: "Sony WH-1000XM5",
 			Platform: PlatformRakuten, AlertType: "new_low",
-			Message: "📉 過去最安値更新！ ¥36,800（前最安値: ¥37,500）",
+			Message:  "📉 過去最安値更新！ ¥36,800（前最安値: ¥37,500）",
 			OldPrice: 37500, NewPrice: 36800, DropPct: 1.87,
-			URL: "https://item.rakuten.co.jp/edion/4548736132276/",
+			URL:    "https://item.rakuten.co.jp/edion/4548736132276/",
 			IsRead: false, CreatedAt: now.Add(-2 * time.Hour),
 		},
 		{
 			ID: "alert-002", ProductID: "prod-002", ProductName: "Nintendo Switch 本体",
 			Platform: PlatformMercari, AlertType: "drop_pct",
-			Message: "📉 9.6%値下がり！ ¥27,000 → ¥24,400",
+			Message:  "📉 9.6%値下がり！ ¥27,000 → ¥24,400",
 			OldPrice: 27000, NewPrice: 24400, DropPct: 9.6,
-			URL: "https://jp.mercari.com/search?keyword=Nintendo+Switch+有機EL",
+			URL:    "https://jp.mercari.com/search?keyword=Nintendo+Switch+有機EL",
 			IsRead: false, CreatedAt: now.Add(-5 * time.Hour),
 		},
 		{
 			ID: "alert-003", ProductID: "prod-004", ProductName: "Dyson V15 Detect",
 			Platform: PlatformYahoo, AlertType: "target_hit",
-			Message: "🎯 目標価格に到達！ ¥70,500 → ¥68,500",
+			Message:  "🎯 目標価格に到達！ ¥70,500 → ¥68,500",
 			OldPrice: 70500, NewPrice: 68500, DropPct: 2.84,
-			URL: "https://shopping.yahoo.co.jp/product/detail/dysonv15/",
+			URL:    "https://shopping.yahoo.co.jp/product/detail/dysonv15/",
 			IsRead: true, CreatedAt: now.Add(-24 * time.Hour),
 		},
 	}
@@ -1260,12 +1289,17 @@ func formatPrice(n int) string {
 
 // GET /api/v1/products
 func handleProducts(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions { w.WriteHeader(204); return }
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(204)
+		return
+	}
 
 	store.mu.RLock()
-	var list []*TrackedProduct
+	var list []TrackedProduct
 	for _, p := range store.products {
-		list = append(list, p)
+		snapshot := *p
+		snapshot.Listings = append([]ProductListing(nil), p.Listings...)
+		list = append(list, snapshot)
 	}
 	store.mu.RUnlock()
 
@@ -1276,7 +1310,7 @@ func handleProducts(w http.ResponseWriter, r *http.Request) {
 // POST /api/v1/products
 func handleCreateProduct(w http.ResponseWriter, r *http.Request) {
 	var p TrackedProduct
-	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+	if err := httpkit.Decode(r, &p); err != nil {
 		writeError(w, 400, "invalid_json", "JSONの形式が正しくありません")
 		return
 	}
@@ -1285,12 +1319,27 @@ func handleCreateProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if p.TargetPrice < 0 || p.AlertPct < 0 || p.AlertPct > 100 || len(p.Listings) > len(platformMeta) {
+		writeError(w, 400, "invalid_product", "Invalid alert settings or listing count")
+		return
+	}
+	seen := map[Platform]bool{}
+	for _, listing := range p.Listings {
+		u, err := url.Parse(listing.URL)
+		if err != nil || listing.Platform == "" || !allowedURL(u, listing.Platform) || seen[listing.Platform] {
+			writeError(w, 400, "invalid_listing", "Use a unique supported platform and its HTTPS product URL")
+			return
+		}
+		seen[listing.Platform] = true
+	}
 	store.mu.Lock()
 	p.ID = fmt.Sprintf("prod-%03d", len(store.products)+1)
 	p.IsActive = true
 	p.CreatedAt = time.Now()
 	p.UpdatedAt = time.Now()
-	store.products[p.ID] = &p
+	stored := p
+	stored.Listings = append([]ProductListing(nil), p.Listings...)
+	store.products[p.ID] = &stored
 	store.mu.Unlock()
 
 	writeJSON(w, 201, p)
@@ -1379,16 +1428,16 @@ func handleCompare(w http.ResponseWriter, r *http.Request, productID string) {
 	}
 
 	type PlatformComparison struct {
-		Platform     Platform    `json:"platform"`
-		PlatformName string      `json:"platform_name"`
-		CurrentPrice int         `json:"current_price"`
-		AllTimeLow   int         `json:"all_time_low"`
-		AllTimeHigh  int         `json:"all_time_high"`
-		TrendDir     string      `json:"trend_dir"`
-		Points       int         `json:"points,omitempty"`
-		URL          string      `json:"url"`
-		IsAvailable  bool        `json:"is_available"`
-		LastChecked  time.Time   `json:"last_checked"`
+		Platform     Platform  `json:"platform"`
+		PlatformName string    `json:"platform_name"`
+		CurrentPrice int       `json:"current_price"`
+		AllTimeLow   int       `json:"all_time_low"`
+		AllTimeHigh  int       `json:"all_time_high"`
+		TrendDir     string    `json:"trend_dir"`
+		Points       int       `json:"points,omitempty"`
+		URL          string    `json:"url"`
+		IsAvailable  bool      `json:"is_available"`
+		LastChecked  time.Time `json:"last_checked"`
 	}
 
 	var comparisons []PlatformComparison
@@ -1396,13 +1445,13 @@ func handleCompare(w http.ResponseWriter, r *http.Request, productID string) {
 		if !listing.IsActive {
 			continue
 		}
-		s := buildSummary(productID, listing.Platform)
+		history := store.history[histKey(productID, listing.Platform)]
+		s := summarizeHistory(productID, listing.Platform, history)
 		meta := platformMeta[listing.Platform]
 
 		latest := PricePoint{}
-		key := histKey(productID, listing.Platform)
-		if h := store.history[key]; len(h) > 0 {
-			latest = h[len(h)-1]
+		if len(history) > 0 {
+			latest = history[len(history)-1]
 		}
 
 		comparisons = append(comparisons, PlatformComparison{
@@ -1443,26 +1492,21 @@ func handleAlerts(w http.ResponseWriter, r *http.Request) {
 	unreadOnly := r.URL.Query().Get("unread") == "true"
 
 	store.mu.RLock()
-	var alerts []*PriceAlert
-	for _, a := range store.alerts {
-		if unreadOnly && a.IsRead {
-			continue
-		}
-		alerts = append(alerts, a)
-	}
-	store.mu.RUnlock()
-
-	// Sort newest first
-	sort.Slice(alerts, func(i, j int) bool {
-		return alerts[i].CreatedAt.After(alerts[j].CreatedAt)
-	})
-
+	var alerts []PriceAlert
 	unread := 0
 	for _, a := range store.alerts {
 		if !a.IsRead {
 			unread++
+		} else if unreadOnly {
+			continue
 		}
+		alerts = append(alerts, *a)
 	}
+	store.mu.RUnlock()
+
+	sort.Slice(alerts, func(i, j int) bool {
+		return alerts[i].CreatedAt.After(alerts[j].CreatedAt)
+	})
 
 	writeJSON(w, 200, map[string]interface{}{
 		"count":  len(alerts),
@@ -1530,6 +1574,10 @@ func handleStats(w http.ResponseWriter, r *http.Request) {
 func handleManualScrape(w http.ResponseWriter, r *http.Request, productID string, sc *Scheduler) {
 	store.mu.RLock()
 	product, ok := store.products[productID]
+	var listings []ProductListing
+	if ok {
+		listings = append(listings, product.Listings...)
+	}
 	store.mu.RUnlock()
 
 	if !ok {
@@ -1538,8 +1586,11 @@ func handleManualScrape(w http.ResponseWriter, r *http.Request, productID string
 	}
 
 	// Run in background
-	go func() {
-		for _, listing := range product.Listings {
+	sc.workers.Go(func() {
+		for _, listing := range listings {
+			if sc.scraper.ctx.Err() != nil {
+				return
+			}
 			if !listing.IsActive {
 				continue
 			}
@@ -1548,17 +1599,13 @@ func handleManualScrape(w http.ResponseWriter, r *http.Request, productID string
 				log.Printf("手動スクレイプエラー [%s]: %v", listing.Platform, err)
 				continue
 			}
-			pp.ID = fmt.Sprintf("pp-%d", time.Now().UnixNano())
-			pp.ProductID = product.ID
-
 			store.mu.Lock()
-			key := histKey(product.ID, listing.Platform)
-			store.history[key] = append(store.history[key], *pp)
+			store.recordPriceLocked(product, listing, pp)
 			store.mu.Unlock()
 
 			log.Printf("手動スクレイプ完了 [%s] %s: ¥%s", listing.Platform, product.Name, formatPrice(pp.Price))
 		}
-	}()
+	})
 
 	writeJSON(w, 202, map[string]string{
 		"message":    "スクレイプを開始しました",
@@ -1655,7 +1702,7 @@ func runCLI(args []string) {
 // ─────────────────────────────────────────────
 
 func main() {
-	rand.Seed(time.Now().UnixNano())
+	httpkit.ConfigureLogging("price-tracker")
 
 	// CLI mode: if -url flag or non-flag args present
 	if len(os.Args) > 1 && os.Args[1] == "scrape" {
@@ -1669,12 +1716,13 @@ func main() {
 	intervalStr := os.Getenv("CHECK_INTERVAL")
 	interval := 30 * time.Minute
 	if intervalStr != "" {
-		if d, err := time.ParseDuration(intervalStr); err == nil {
+		if d, err := time.ParseDuration(intervalStr); err == nil && d > 0 {
 			interval = d
 		}
 	}
 
 	scheduler := newScheduler(scraper, interval)
+	defer scheduler.Stop()
 
 	// Only start scheduler in production (not during demo)
 	if os.Getenv("AUTO_SCRAPE") == "true" {
@@ -1698,29 +1746,48 @@ func main() {
 
 		switch {
 		case path == "/products" || path == "/products/":
-			if r.Method == http.MethodGet {
+			if !httpkit.Method(w, r, "GET", "POST") {
+				return
+			}
+			if r.Method != "POST" {
 				handleProducts(w, r)
 			} else if r.Method == http.MethodPost {
 				handleCreateProduct(w, r)
 			}
 
 		case len(parts) == 3 && parts[0] == "products" && parts[2] == "history":
+			if !httpkit.Method(w, r, "GET") {
+				return
+			}
 			handlePriceHistory(w, r, parts[1])
 
 		case len(parts) == 3 && parts[0] == "products" && parts[2] == "compare":
+			if !httpkit.Method(w, r, "GET") {
+				return
+			}
 			handleCompare(w, r, parts[1])
 
 		case len(parts) == 3 && parts[0] == "products" && parts[2] == "scrape":
+			if !httpkit.Method(w, r, "POST") {
+				return
+			}
 			handleManualScrape(w, r, parts[1], scheduler)
 
 		case path == "/alerts" || path == "/alerts/":
-			handleAlerts(w, r)
+			if httpkit.Method(w, r, "GET") {
+				handleAlerts(w, r)
+			}
 
 		case len(parts) == 3 && parts[0] == "alerts" && parts[2] == "read":
+			if !httpkit.Method(w, r, "POST") {
+				return
+			}
 			handleMarkRead(w, r, parts[1])
 
 		case path == "/stats":
-			handleStats(w, r)
+			if httpkit.Method(w, r, "GET") {
+				handleStats(w, r)
+			}
 
 		default:
 			writeError(w, 404, "not_found", fmt.Sprintf("エンドポイントが見つかりません: %s", path))
@@ -1728,17 +1795,20 @@ func main() {
 	})
 
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+		store.mu.RLock()
+		productCount := len(store.products)
+		store.mu.RUnlock()
 		writeJSON(w, 200, map[string]interface{}{
 			"status":   "ok",
 			"service":  "価格追跡サービス",
 			"version":  "1.0.0",
-			"products": len(store.products),
+			"products": productCount,
 		})
 	})
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
-			http.NotFound(w, r)
+			httpkit.Error(w, 404, "not_found", "Endpoint not found")
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -1778,7 +1848,9 @@ CLIモード:
 
 	log.Printf("価格追跡サービス 起動中: http://localhost:%s", port)
 	log.Printf("対応プラットフォーム: 楽天市場, Yahoo!ショッピング, Amazon.co.jp, メルカリ")
-	log.Fatal(http.ListenAndServe(":"+port, mux))
+	if err := httpkit.Serve(":"+port, mux); err != nil {
+		log.Fatal(err)
+	}
 }
 
 // urlDomain extracts domain from URL string
@@ -1788,4 +1860,19 @@ func urlDomain(rawURL string) string {
 		return rawURL
 	}
 	return u.Host
+}
+
+func allowedURL(u *url.URL, platform Platform) bool {
+	if u.Scheme != "https" || u.User != nil || u.Port() != "" {
+		return false
+	}
+	for p, meta := range platformMeta {
+		if p == PlatformAuPay || (platform != "" && p != platform) {
+			continue
+		}
+		if "https://"+strings.ToLower(u.Host) == meta.BaseURL {
+			return true
+		}
+	}
+	return false
 }

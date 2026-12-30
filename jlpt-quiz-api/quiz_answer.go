@@ -1,13 +1,13 @@
 package main
 
 import (
- "net/http"
- "time"
+	"net/http"
+	"time"
 )
 
 type answerFailure struct {
- status int
- code, message string
+	status        int
+	code, message string
 }
 
 // applyQuizAnswer requires exclusive ownership of sess. Validation failures
@@ -88,5 +88,5 @@ func applyQuizAnswer(sess *QuizSession, req AnswerRequest) (AnswerResult, *answe
 		result.NextQuestion = currentQuestion(sess)
 	}
 
- return result, nil
+	return result, nil
 }

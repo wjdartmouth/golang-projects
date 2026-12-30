@@ -10,6 +10,11 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
+
+	"golang.org/x/text/encoding/japanese"
+
+	"github.com/wjdartmouth/golang-projects/httpkit"
 )
 
 // PostalRecord holds address data for a single postal code
@@ -28,11 +33,11 @@ type PostalRecord struct {
 
 // PostalDB is the in-memory database
 type PostalDB struct {
-	mu      sync.RWMutex
-	byCode  map[string][]PostalRecord // postal code -> records
-	byPref  map[string][]PostalRecord // prefecture -> records
-	total   int
-	loaded  bool
+	mu       sync.RWMutex
+	byCode   map[string][]PostalRecord // postal code -> records
+	byPref   map[string][]PostalRecord // prefecture -> records
+	total    int
+	loaded   bool
 	loadedAt time.Time
 }
 
@@ -55,17 +60,26 @@ func (d *PostalDB) loadFromCSV(path string) error {
 	defer d.mu.Unlock()
 
 	scanner := bufio.NewScanner(f)
+	decoder := japanese.ShiftJIS.NewDecoder()
 	count := 0
 
 	for scanner.Scan() {
-		line := scanner.Text()
+		line := strings.TrimPrefix(scanner.Text(), "\uFEFF")
+		// Japan Post publishes both UTF-8 and legacy Windows-31J (CP932) rows.
+		if !utf8.ValidString(line) {
+			line, err = decoder.String(line)
+			if err != nil {
+				return fmt.Errorf("decode postal CSV: %w", err)
+			}
+		}
 		fields := parseCSVLine(line)
 		if len(fields) < 9 {
 			continue
 		}
 
 		code := strings.TrimSpace(fields[2])
-		if len(code) != 7 {
+		municipality := strings.TrimSpace(fields[0])
+		if !validPostalCode(code) || len(municipality) < 2 {
 			continue
 		}
 
@@ -76,7 +90,7 @@ func (d *PostalDB) loadFromCSV(path string) error {
 		rec := PostalRecord{
 			PostalCode:     code,
 			PostalCodeFmt:  code[:3] + "-" + code[3:],
-			PrefCode:       fields[0],
+			PrefCode:       municipality[:2],
 			Prefecture:     fields[6],
 			PrefectureKana: fields[3],
 			City:           fields[7],
@@ -170,9 +184,13 @@ func parseCSVLine(line string) []string {
 
 // validPostalCode requires exactly seven ASCII digits after hyphen normalization.
 func validPostalCode(code string) bool {
-	if len(code) != 7 { return false }
+	if len(code) != 7 {
+		return false
+	}
 	for i := 0; i < len(code); i++ {
-		if code[i] < '0' || code[i] > '9' { return false }
+		if code[i] < '0' || code[i] > '9' {
+			return false
+		}
 	}
 	return true
 }
@@ -290,7 +308,7 @@ func handleValidate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"postal_code": code,
+		"postal_code":     code,
 		"is_valid_format": isValid,
 		"exists":          exists,
 	})
@@ -309,6 +327,7 @@ func handleStats(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
+	httpkit.ConfigureLogging("postal-api")
 	// Try to load CSV, fall back to sample data
 	csvPath := os.Getenv("POSTAL_CSV")
 	if csvPath == "" {
@@ -321,16 +340,16 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/postal/lookup", handleLookup)
-	mux.HandleFunc("/api/v1/postal/search", handleSearch)
-	mux.HandleFunc("/api/v1/postal/validate", handleValidate)
-	mux.HandleFunc("/api/v1/postal/stats", handleStats)
+	mux.HandleFunc("/api/v1/postal/lookup", httpkit.Allow(handleLookup, "GET"))
+	mux.HandleFunc("/api/v1/postal/search", httpkit.Allow(handleSearch, "GET"))
+	mux.HandleFunc("/api/v1/postal/validate", httpkit.Allow(handleValidate, "GET"))
+	mux.HandleFunc("/api/v1/postal/stats", httpkit.Allow(handleStats, "GET"))
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "service": "郵便番号API"})
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
-			http.NotFound(w, r)
+			httpkit.Error(w, 404, "not_found", "Endpoint not found")
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -349,7 +368,7 @@ func main() {
 	})
 
 	log.Println("郵便番号API 起動中: http://localhost:8082")
-	if err := http.ListenAndServe(":8082", mux); err != nil {
+	if err := httpkit.Serve(":8082", mux); err != nil {
 		log.Fatal(err)
 	}
 }

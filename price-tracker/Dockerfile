@@ -1,13 +1,17 @@
-FROM golang:1.21-alpine AS builder
-WORKDIR /app
-COPY go.mod go.sum ./
-RUN go mod download
-COPY *.go ./
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-s -w" -o price-tracker .
+FROM golang:1.26-alpine AS builder
+RUN --mount=type=bind,target=/src \
+    --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    --mount=type=secret,id=build_ca \
+    set -eu; \
+    if [ -f /run/secrets/build_ca ]; then export SSL_CERT_FILE=/run/secrets/build_ca; fi; \
+    cd /src/price-tracker; \
+    CGO_ENABLED=0 GOOS=linux go build -mod=readonly -trimpath -ldflags="-s -w" -o /app/price-tracker .
 
-FROM alpine:3.19
-RUN apk add --no-cache tzdata ca-certificates
+FROM scratch
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 ENV TZ=Asia/Tokyo
 COPY --from=builder /app/price-tracker /price-tracker
+USER 65532:65532
 EXPOSE 8085
 ENTRYPOINT ["/price-tracker"]

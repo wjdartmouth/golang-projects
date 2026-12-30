@@ -98,6 +98,8 @@ go run main.go scrape -platform mercari -format json https://jp.mercari.com/item
 
 ### 商品追加リクエスト例
 
+Use one HTTPS URL per supported platform. The scraper and redirects accept only `item.rakuten.co.jp`, `shopping.yahoo.co.jp`, `www.amazon.co.jp` and `jp.mercari.com`. Set `is_active` to true on each listing you want to check.
+
 ```bash
 curl -X POST http://localhost:8085/api/v1/products \
   -H "Content-Type: application/json" \
@@ -109,9 +111,9 @@ curl -X POST http://localhost:8085/api/v1/products \
     "alert_pct": 5.0,
     "tags": ["sony", "ヘッドホン"],
     "listings": [
-      {"platform": "rakuten",  "url": "https://item.rakuten.co.jp/..."},
-      {"platform": "yahoo",    "url": "https://shopping.yahoo.co.jp/..."},
-      {"platform": "amazon_jp","url": "https://www.amazon.co.jp/dp/..."}
+      {"is_active": true, "platform": "rakuten",  "url": "https://item.rakuten.co.jp/..."},
+      {"is_active": true, "platform": "yahoo",    "url": "https://shopping.yahoo.co.jp/..."},
+      {"is_active": true, "platform": "amazon_jp","url": "https://www.amazon.co.jp/dp/..."}
     ]
   }'
 ```

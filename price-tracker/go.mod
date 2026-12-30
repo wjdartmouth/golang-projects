@@ -1,8 +1,11 @@
 module github.com/wjdartmouth/golang-projects/price-tracker
 
-go 1.21
+go 1.26.0
 
 require (
-	golang.org/x/net v0.24.0
-	golang.org/x/text v0.14.0
+	github.com/wjdartmouth/golang-projects/httpkit v0.0.0
+	golang.org/x/net v0.65.0
+	golang.org/x/text v0.45.0
 )
+
+replace github.com/wjdartmouth/golang-projects/httpkit => ../httpkit

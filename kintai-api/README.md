@@ -2,7 +2,7 @@
 
 労働基準法に準拠した勤怠管理・残業計算・有給休暇管理のGoマイクロサービスです。打刻・月次サマリー・36協定アラートを提供します。
 
-> A zero-dependency Go REST API for Japanese employee attendance management — clock-in/out, daily overtime beyond 8 hours, 有給休暇 (paid leave) tracking, and monthly reporting with labor law alerts.
+> A Go REST API for Japanese employee attendance management — clock-in/out, daily overtime beyond 8 hours, 有給休暇 (paid leave) tracking, and monthly reporting with labor law alerts.
 
 ---
 
@@ -15,7 +15,7 @@
 - ✅ **月次サマリー** — 出勤日数・残業時間・賃金概算・労務アラートを一括出力
 - ✅ **36協定アラート** — 月45時間超の警告
 - ✅ **インタラクティブダッシュボード** — `dashboard.html` は埋め込みサンプルのスタンドアロンデモ
-- ✅ **ゼロ外部依存** — 標準ライブラリのみ
+- ✅ **永続化とアクセス管理** — PostgreSQL 対応、役割別のアクセス制御
 
 ---
 
@@ -24,7 +24,7 @@
 ```bash
 git clone https://github.com/wjdartmouth/golang-projects.git
 cd golang-projects/kintai-api
-go run .
+KINTAI_DEMO=1 go run .
 # → http://localhost:8084
 
 # ダッシュボードを開く（埋め込みサンプルのモック UI）
@@ -34,6 +34,45 @@ open dashboard.html
 このサービスはポートフォリオ用モノレポ `golang-projects` 内の `kintai-api/` にあります。モジュールパスは `github.com/wjdartmouth/golang-projects/kintai-api` です。
 
 ---
+
+## Configuring access and storage
+
+Only the demo starts with sample records. Run `KINTAI_DEMO=1 go run .` for an unauthenticated in-memory demo on loopback. The container demo enables `KINTAI_DEMO_CONTAINER=1` and publishes its port on host loopback. Never enable demo mode with employee data. Startup rejects a demo configured with credentials or a database.
+
+For an authenticated instance, set `KINTAI_TOKENS` to a JSON array of principals. Each needs a unique ID, a role and a unique high-entropy token of at least 32 characters. Include an admin. Use a secret manager, terminate TLS at a trusted reverse proxy and restart after rotating credentials. In this example, run the commands from the repository root in the same shell.
+
+```bash
+export ADMIN_TOKEN="$(openssl rand -hex 32)"
+export KINTAI_TOKENS="$(printf '[{"id":"ops","role":"admin","token":"%s"}]' "$ADMIN_TOKEN")"
+export KINTAI_DB_PASSWORD="$(openssl rand -hex 32)"
+docker compose --profile kintai-postgres up -d --build kintai-postgres
+curl -fsS -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" -d '{"name":"Example employee"}' \
+  http://127.0.0.1:8184/api/v1/employees
+```
+
+Keep the database password for the lifetime of the named volume. Compose initializes the schema only on a fresh volume. The Compose profile is for local development and uses a private database network. Use a restricted database user and verified TLS in hosted environments.
+
+| Role | Permissions |
+|---|---|
+| employee | Read own profile, attendance, reports and leave. Clock in or out using server time and submit own leave requests. |
+| manager | Access all employee reports, employee lists and statistics. Record corrections, submit events and decide leave. |
+| admin | Manager permissions plus creating and updating employee profiles and pay rates. |
+
+Set the employee principal ID to the ID returned when creating the employee, such as `emp-001`. All API calls use `Authorization: Bearer <token>`. The root and health endpoint are public. A missing or invalid token returns 401. Insufficient access returns 403. The server records the authenticated approver and rejects self-approval. Use separate requests for different calendar years. The leave estimate counts Monday through Friday and does not adjust for public holidays.
+
+### Existing PostgreSQL database
+
+From `kintai-api/`, configure the database URL in your environment and apply the migration before starting the server.
+
+```bash
+psql -X -v ON_ERROR_STOP=1 "$KINTAI_DATABASE_URL" -f migrations/001_kintai.sql
+go run .
+```
+
+An unset `KINTAI_DATABASE_URL` selects temporary memory storage. A configured but unreachable or unmigrated database stops startup. PostgreSQL stores one organization's employee, attendance, department and leave maps in one JSONB row. Writes lock the row and append new clock events to a separate table in the same transaction. HTTP success follows commit. The single row serializes writes and limits throughput as records grow. This design suits small deployments. Back up both tables together.
+
+To test, point `TEST_KINTAI_DATABASE_URL` at a fresh, migrated test database. Run `go test -race -count=1 -run '^TestPostgresLifecycle$' .`. The test creates records and requires an empty state row.
 
 ## 労働法準拠内容 / Labor Law Compliance
 
@@ -113,6 +152,8 @@ open dashboard.html
 }
 ```
 
+`action` には `approve` または `reject` を指定します。処理済みの申請には HTTP 409 を返し、有給残高は変更しません。
+
 ### レポート
 
 | Method | Path | 説明 |
@@ -170,8 +211,11 @@ open dashboard.html
 kintai-api/
 ├── main.go         # HTTPサーバー・ビジネスロジック・シードデータ
 ├── dashboard.html  # スタンドアロン管理ダッシュボード
-├── go.mod          # モジュール（外部依存なし）
-└── Dockerfile      # scratch ベース ~5MB
+├── server.go       # 認証・認可とルーティング
+├── storage.go      # メモリ・PostgreSQL
+├── migrations/     # スキーマ
+├── go.mod
+└── Dockerfile      # scratch ベース
 ```
 
 ### データフロー
@@ -213,8 +257,8 @@ type Store struct {
 ## Docker
 
 ```bash
-docker build -t kintai-api .
-docker run -p 8084:8084 -e TZ=Asia/Tokyo kintai-api
+docker build -f Dockerfile -t kintai-api ..
+docker run -p 127.0.0.1:8084:8084 -e KINTAI_DEMO=1 -e KINTAI_DEMO_CONTAINER=1 -e TZ=Asia/Tokyo kintai-api
 ```
 
 ---

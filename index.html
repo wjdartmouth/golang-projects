@@ -1112,7 +1112,7 @@ footer {
         <div class="card-num-bg">01</div>
         <div class="card-header">
           <div class="card-tag-row">
-            <span class="tag tag-go">Go 1.21</span>
+            <span class="tag tag-go">Go 1.26</span>
             <span class="tag tag-api">REST API</span>
             <span class="tag tag-stdlib">Stdlib Only</span>
           </div>
@@ -1154,7 +1154,7 @@ footer {
         <div class="card-num-bg">02</div>
         <div class="card-header">
           <div class="card-tag-row">
-            <span class="tag tag-go">Go 1.21</span>
+            <span class="tag tag-go">Go 1.26</span>
             <span class="tag tag-api">REST API</span>
             <span class="tag tag-stdlib">Stdlib Only</span>
           </div>
@@ -1195,9 +1195,9 @@ footer {
         <div class="card-num-bg">03</div>
         <div class="card-header">
           <div class="card-tag-row">
-            <span class="tag tag-go">Go 1.21</span>
+            <span class="tag tag-go">Go 1.26</span>
             <span class="tag tag-api">REST API</span>
-            <span class="tag tag-stdlib">Stdlib Only</span>
+            <span class="tag tag-go">x/text</span>
           </div>
           <div class="card-title-ja">郵便番号 API</div>
           <div class="card-title-en">Postal Code Lookup</div>
@@ -1212,7 +1212,7 @@ footer {
             <li>O(1) lookup — hash map over the 120k-entry Japan Post database</li>
             <li>sync.RWMutex for safe concurrent reads at high throughput</li>
             <li>Hyphen normalization — 〒123-4567 and 1234567 both work</li>
-            <li>KEN_ALL.CSV hot reload via env POSTAL_CSV</li>
+            <li>UTF-8 and CP932 CSV imports via POSTAL_CSV</li>
           </ul>
           <div class="card-endpoints">
             <span class="endpoint">GET /lookup?code=</span>
@@ -1237,7 +1237,7 @@ footer {
         <div class="card-num-bg">04</div>
         <div class="card-header">
           <div class="card-tag-row">
-            <span class="tag tag-go">Go 1.21</span>
+            <span class="tag tag-go">Go 1.26</span>
             <span class="tag tag-api">REST API</span>
             <span class="tag tag-stdlib">Stdlib Only</span>
           </div>
@@ -1279,9 +1279,9 @@ footer {
         <div class="card-num-bg">05</div>
         <div class="card-header">
           <div class="card-tag-row">
-            <span class="tag tag-go">Go 1.21</span>
+            <span class="tag tag-go">Go 1.26</span>
             <span class="tag tag-api">REST API</span>
-            <span class="tag tag-stdlib">Stdlib Only</span>
+            <span class="tag tag-stdlib">PostgreSQL</span>
           </div>
           <div class="card-title-ja">勤怠管理 API</div>
           <div class="card-title-en">Attendance Management</div>
@@ -1321,7 +1321,7 @@ footer {
         <div class="card-num-bg">06</div>
         <div class="card-header">
           <div class="card-tag-row">
-            <span class="tag tag-go">Go 1.21</span>
+            <span class="tag tag-go">Go 1.26</span>
             <span class="tag tag-scraper">Scraper</span>
             <span class="tag tag-cli">CLI</span>
           </div>
@@ -1363,7 +1363,7 @@ footer {
         <div class="card-num-bg">07</div>
         <div class="card-header">
           <div class="card-tag-row">
-            <span class="tag tag-go">Go 1.21</span>
+            <span class="tag tag-go">Go 1.26</span>
             <span class="tag tag-mw">Middleware</span>
             <span class="tag tag-cli">CLI</span>
           </div>
@@ -1422,7 +1422,7 @@ footer {
 
       <div class="stack-item" style="--i:0">
         <div class="stack-icon">🐹</div>
-        <div class="stack-name">Go 1.21</div>
+        <div class="stack-name">Go 1.26</div>
         <div class="stack-desc">Primary language. Standard library first — external packages only when truly justified.</div>
       </div>
 
@@ -1435,7 +1435,7 @@ footer {
       <div class="stack-item" style="--i:2">
         <div class="stack-icon">🈶</div>
         <div class="stack-name">golang.org/x/text</div>
-        <div class="stack-desc">Shift-JIS and EUC-JP decoding for legacy Japanese e-commerce sites.</div>
+        <div class="stack-desc">Shift-JIS and EUC-JP decoding for Japanese shopping sites and CP932 support for Japan Post data.</div>
       </div>
 
       <div class="stack-item" style="--i:3">
@@ -1610,7 +1610,7 @@ footer {
         <div class="tl-meta">Phase 01 · Foundation Trio</div>
         <p class="tl-desc">Three core business utilities — a holiday library implementing the actual Japanese law, a tax-compliant invoice generator for the 2023 invoice reform, and a high-performance postal code lookup service backed by the 124k-entry Japan Post dataset.</p>
         <div class="tl-tags">
-          <span class="tag tag-stdlib">Stdlib</span>
+          <span class="tag tag-stdlib">Stdlib + x/text</span>
           <span class="tag tag-api">3 APIs</span>
         </div>
       </div>
@@ -1632,7 +1632,7 @@ footer {
         <div class="tl-meta">Phase 03 · Enterprise HR</div>
         <p class="tl-desc">Full attendance management with 労基法 compliance, overtime calculation at statutory rates, leave approval workflows, and a 7-page interactive management dashboard in IBM Plex Sans JP.</p>
         <div class="tl-tags">
-          <span class="tag tag-stdlib">Stdlib</span>
+          <span class="tag tag-stdlib">PostgreSQL</span>
           <span class="tag tag-api">労基法準拠</span>
         </div>
       </div>

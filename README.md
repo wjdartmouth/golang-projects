@@ -1,24 +1,33 @@
 # Go × 日本 — Japanese Market Go Portfolio
 
-Seven self-contained Go HTTP services for real Japanese-domain problems:
+Seven Go HTTP services for real Japanese-domain problems:
 national holidays, qualified invoices (インボイス制度), Japan Post lookup,
 JLPT quizzes, labor-law attendance (労働基準法), e-commerce
 price tracking, and furigana injection middleware.
 
-Each service is a stdlib-first `net/http` app (Go 1.21), exposes a JSON
+Each service is a stdlib-first `net/http` app (Go 1.26), exposes a JSON
 REST API and `/health`, and can be run with `go run .` or Docker.
 Live overview: https://wjdartmouth.github.io/golang-projects/
 
 This is a personal portfolio collection, not a single deployable
-microservices platform. Data is in-memory unless noted. The JLPT quiz
-can optionally persist sessions to a JSON snapshot or PostgreSQL.
+microservices platform. Data is in-memory unless noted. Kintai supports PostgreSQL with bearer authentication and role-based access. The JLPT quiz supports JSON snapshots and PostgreSQL.
 
-[![Go Version](https://img.shields.io/badge/Go-1.21-00AED8?logo=go)](https://go.dev)
+[![Go Version](https://img.shields.io/badge/Go-1.26-00AED8?logo=go)](https://go.dev)
 [![License](https://img.shields.io/badge/License-MIT-gold)](./LICENSE)
 [![Services](https://img.shields.io/badge/Services-7-crimson)](#projects)
 [![CGO](https://img.shields.io/badge/CGO-free-brightgreen)](#tech-stack)
 
 ---
+
+[Architecture and engineering decisions](docs/architecture.md) · [OpenAPI reference](docs/openapi/README.md) · [Coverage and benchmarks](docs/measurements.md)
+
+## Dashboards
+
+| [Kintai attendance](kintai-api/dashboard.html) | [Price tracker](price-tracker/dashboard.html) |
+|---|---|
+| [![Kintai attendance, employee hours and leave dashboard](docs/screenshots/kintai-api.png)](docs/screenshots/kintai-api.png) | [![Price tracker with marketplace comparisons and recent alerts](docs/screenshots/price-tracker.png)](docs/screenshots/price-tracker.png) |
+
+Both dashboards run locally with embedded sample data. Select a screenshot to view it full size.
 
 ## Table of Contents
 
@@ -36,23 +45,23 @@ can optionally persist sessions to a JSON snapshot or PostgreSQL.
 
 | # | Service | Folder | Port | Deps | Docs |
 |---|---------|--------|------|------|------|
-| 01 | 祝日 API | [holidays-api](./holidays-api/) | 8080 | stdlib | [README](./holidays-api/README.md) |
-| 02 | 請求書 API | [invoice-gen](./invoice-gen/) | 8081 | stdlib | [README](./invoice-gen/README.md) |
-| 03 | 郵便番号 API | [postal-api](./postal-api/) | 8082 | stdlib | [README](./postal-api/README.md) |
-| 04 | JLPT クイズ | [jlpt-quiz-api](./jlpt-quiz-api/) | 8083 | stdlib; optional lib/pq | [README](./jlpt-quiz-api/README.md) |
-| 05 | 勤怠管理 API | [kintai-api](./kintai-api/) | 8084 | stdlib | [README](./kintai-api/README.md) · [dashboard](./kintai-api/dashboard.html) |
-| 06 | 価格追跡 | [price-tracker](./price-tracker/) | 8085 | x/net, x/text | [README](./price-tracker/README.md) · [dashboard](./price-tracker/dashboard.html) |
-| 07 | 振仮名 MW | [furigana](./furigana/) | 8086 | x/net | [README](./furigana/README.md) · [demo](./furigana/demo.html) |
+| 01 | 祝日 API | [holidays-api](./holidays-api/) | 8080 | stdlib | [README](./holidays-api/README.md) · [API](docs/openapi/holidays-api.yaml) |
+| 02 | 請求書 API | [invoice-gen](./invoice-gen/) | 8081 | stdlib | [README](./invoice-gen/README.md) · [API](docs/openapi/invoice-gen.yaml) |
+| 03 | 郵便番号 API | [postal-api](./postal-api/) | 8082 | x/text | [README](./postal-api/README.md) · [API](docs/openapi/postal-api.yaml) |
+| 04 | JLPT クイズ | [jlpt-quiz-api](./jlpt-quiz-api/) | 8083 | stdlib; optional lib/pq | [README](./jlpt-quiz-api/README.md) · [API](docs/openapi/jlpt-quiz-api.yaml) |
+| 05 | 勤怠管理 API | [kintai-api](./kintai-api/) | 8084 | lib/pq | [README](./kintai-api/README.md) · [API](docs/openapi/kintai-api.yaml) · [dashboard](./kintai-api/dashboard.html) |
+| 06 | 価格追跡 | [price-tracker](./price-tracker/) | 8085 | x/net, x/text | [README](./price-tracker/README.md) · [API](docs/openapi/price-tracker.yaml) · [dashboard](./price-tracker/dashboard.html) |
+| 07 | 振仮名 MW | [furigana](./furigana/) | 8086 | x/net | [README](./furigana/README.md) · [API](docs/openapi/furigana.yaml) · [demo](./furigana/demo.html) |
 
 ### 01 — 祝日 API (Japanese Holidays)
 
-Computes Japan's national holiday calendar from **国民の祝日に関する法律**, not a static table: fixed dates, Happy Monday rules, equinox approximations, and 振替休日 chaining. Check whether a date is a business day, or ask for the next working day after weekends and holidays.
+Models Japan’s national holidays using fixed dates, Happy Monday rules, equinox approximations and 振替休日 chaining. Verify exceptional dates against the official calendar. Check whether a date is a business day, or ask for the next working day after weekends and holidays.
 
 See [holidays-api/README.md](./holidays-api/README.md) for endpoints. Run with `cd holidays-api && go run .` (port 8080).
 
 ### 02 — 請求書 API (Invoice Generator)
 
-Builds Japan-compliant invoices with **インボイス制度** support: 10% standard and 8% reduced consumption tax, per-line itemization, registration-number display, and tax-rate subtotals. Returns JSON or print-ready HTML (Noto Sans JP, `@media print`).
+Builds sample invoices for the **インボイス制度** with 10% standard and 8% reduced consumption tax, per-line itemization, registration-number display, and tax-rate subtotals. Returns JSON or print-ready HTML (Noto Sans JP, `@media print`).
 
 See [invoice-gen/README.md](./invoice-gen/README.md) for the request body and endpoints. Run with `cd invoice-gen && go run .` (port 8081), then open `/api/v1/invoice/preview`.
 
@@ -74,11 +83,11 @@ See [jlpt-quiz-api/README.md](./jlpt-quiz-api/README.md) for the quiz flow, snap
 
 Attendance, overtime, and paid-leave workflows aligned with **労働基準法** articles 32, 34, 37, and 39, plus 36協定-style monthly overtime alerts. Includes clock-in/out, leave approval, and monthly summaries. Daily overtime is hours worked beyond 8. `dashboard.html` is a standalone browser mock with embedded sample data; open the file directly.
 
-See [kintai-api/README.md](./kintai-api/README.md) for endpoints and the tenure table. Run with `cd kintai-api && go run .` (port 8084).
+See [kintai-api/README.md](./kintai-api/README.md) for endpoints and the tenure table. Run with `cd kintai-api && KINTAI_DEMO=1 go run .` (port 8084).
 
 ### 06 — 価格追跡 (Price Tracker)
 
-Monitors product prices on 楽天市場, Yahoo!ショッピング, Amazon.co.jp, メルカリ, and au PAYマーケット. Handles Shift-JIS / EUC-JP pages, polite delays, target-price / drop / all-time-low / back-in-stock alerts, and a CLI scrape mode. Also available as a [standalone repository](https://github.com/wjdartmouth/price-tracker); the copy in this collection lives at `price-tracker/`. `dashboard.html` is a standalone browser mock; open the file directly.
+Monitors product prices on 楽天市場, Yahoo!ショッピング, Amazon.co.jp and メルカリ. The au PAYマーケット entry has metadata only. Handles Shift-JIS / EUC-JP pages, polite delays, target-price / drop / all-time-low / back-in-stock alerts, and a CLI scrape mode. Also available as a [standalone repository](https://github.com/wjdartmouth/price-tracker); the copy in this collection lives at `price-tracker/`. `dashboard.html` is a standalone browser mock; open the file directly.
 
 See [price-tracker/README.md](./price-tracker/README.md) for API, CLI, and environment variables. Run with `cd price-tracker && go run .` (port 8085, overridable with `PORT`).
 
@@ -151,7 +160,9 @@ golang-projects/
 │   ├── Dockerfile
 │   └── README.md
 │
-├── scripts/verify-go.sh   # Build, test, and vet all seven modules
+├── httpkit/                # HTTP limits, logging, errors and shutdown
+├── docs/                  # API specifications, diagrams, measurements and screenshots
+├── scripts/               # Verify modules and generate coverage and benchmark reports
 ├── .github/workflows/     # Go verify, JLPT PostgreSQL, Jekyll
 ├── docker-compose.yml     # Starts all 7 services; optional JLPT PostgreSQL profile
 ├── index.html             # GitHub Pages overview
@@ -173,7 +184,7 @@ cd golang-projects
 docker compose up --build
 ```
 
-All seven services start on consecutive ports. The default JLPT service keeps sessions in memory.
+All seven services start on consecutive ports. Kintai runs in unauthenticated demo mode on host loopback. See [Kintai access and storage](kintai-api/README.md#configuring-access-and-storage) for the authenticated PostgreSQL profile. The default JLPT service keeps sessions in memory.
 
 | Service | Port | Path |
 |---------|------|------|
@@ -212,7 +223,7 @@ JLPT_DATABASE_URL='postgres://localhost/jlpt_quiz?sslmode=disable' \
 go run -tags postgres .
 ```
 
-`price-tracker` and `furigana` pull `golang.org/x/net` (and `x/text` for the tracker). Run `go mod tidy` in those folders if your local module cache is empty. PostgreSQL sessions require `go run -tags postgres .`; the default `go run .` build keeps the in-memory store.
+Keep the sibling `httpkit/` module in the checkout. Go downloads external dependencies on the first build. Docker builds use the repository root as their context, for example `docker build -f postal-api/Dockerfile -t postal-api .`. PostgreSQL sessions require `go run -tags postgres .`; the default `go run .` build keeps the in-memory store.
 
 ### Health checks
 
@@ -225,27 +236,38 @@ done
 
 ---
 
+## HTTP behavior
+
+All seven services share [httpkit](httpkit/). It emits structured JSON logs with Go's `log/slog`, omitting raw request paths, queries, bodies and tokens from request logs. Servers limit headers to 64 KiB and request bodies to 2 MiB. Read-header, read, write and idle timeouts are 5, 15, 30 and 60 seconds. On SIGINT or SIGTERM, each server allows up to 20 seconds for active requests to finish.
+
+JSON handlers expect one object with known fields. API errors use `{"error":"code","message":"description"}`. Kintai protects employee data with role-based access. The six other services expose public demo APIs. Use a trusted gateway for access control, TLS and rate limiting before exposing them externally.
+
 ## Verification
 
-Requires Go 1.21 or newer and Bash. From the repository root:
+Requires Go 1.26 or newer and Bash. From the repository root:
 
 ```bash
 bash scripts/verify-go.sh
 ```
 
-The script runs `go build ./...`, `go test ./...`, and `go vet ./...` in each of the seven independent modules, reports individual failures, and returns a nonzero exit code if any check fails. It does **not** launch services, validate Docker images, or imply test coverage where no tests exist.
+The script runs `go build ./...`, `go test ./...`, and `go vet ./...` in all seven service modules and the shared HTTP module. Every module includes automated tests. The price tracker uses a simulated HTTP response for its scheduler test.
 
-| Module | Tests |
-|--------|-----------------|
-| `holidays-api` | Yes |
-| `invoice-gen` | Yes |
-| `postal-api` | Yes |
-| `jlpt-quiz-api` | Yes, including HTTP routing and optional live PostgreSQL tests |
-| `kintai-api` | No |
-| `price-tracker` | No |
-| `furigana` | No |
+GitHub Actions checks formatting with `gofmt` and runs the tests with the Go race detector. To run those tests locally, use a supported platform with cgo enabled and a C compiler installed.
 
-GitHub Actions runs the same verify script on pull requests. A separate workflow runs JLPT PostgreSQL integration tests when `jlpt-quiz-api/` changes. Live adapter tests:
+```bash
+VERIFY_RACE=1 bash scripts/verify-go.sh
+```
+
+Generate HTML coverage for each module and run the seven [benchmarks](docs/measurements.md) locally.
+
+```bash
+bash scripts/report-go.sh
+cat reports/summary.md
+```
+
+[GitHub Actions](https://github.com/wjdartmouth/golang-projects/actions/workflows/go-verify.yml) publishes the summary and a downloadable `go-reports` artifact with profiles, HTML and raw benchmark results. CI also validates all seven [OpenAPI specifications](docs/openapi/README.md).
+
+CI also exercises Kintai against a disposable PostgreSQL 17 database. A separate JLPT PostgreSQL workflow runs when `jlpt-quiz-api/` or `httpkit/` changes. Run the JLPT adapter tests against a disposable, migrated database.
 
 ```bash
 cd jlpt-quiz-api
@@ -258,26 +280,26 @@ TEST_DATABASE_URL='postgres://...' bash scripts/test-postgres.sh
 
 | Component | Detail |
 |-----------|--------|
-| **Language** | Go 1.21 |
+| **Language** | Go 1.26 |
 | **HTTP** | `net/http` standard library — no web framework |
 | **JSON** | `encoding/json` standard library |
 | **Concurrency** | `sync.RWMutex` in-memory stores; JLPT PostgreSQL sessions use compare-and-swap revisions |
-| **Persistence** | In-memory by default. JLPT can use a JSON snapshot or optional PostgreSQL |
+| **Persistence** | Kintai and JLPT support PostgreSQL. JLPT also supports JSON checkpoints |
 | **HTML parsing** | `golang.org/x/net/html` (furigana middleware, price tracker) |
-| **Charset decoding** | `golang.org/x/text` — Shift-JIS, EUC-JP (price tracker) |
-| **Containers** | Multi-stage Docker builds; scratch or alpine base |
+| **Charset decoding** | `golang.org/x/text` — Shift-JIS (postal API and price tracker), EUC-JP (price tracker) |
+| **Containers** | Multi-stage Docker builds; non-root scratch images |
 | **CGO** | None — all services compile with `CGO_ENABLED=0` |
 | **Docs** | Bilingual README (Japanese + English) in every project folder |
 
-External dependencies are intentionally minimal. Default builds of five services use only the Go standard library. `price-tracker` and `furigana` add `golang.org/x/net` and `golang.org/x/text`. `jlpt-quiz-api` stays stdlib-only unless it is built with `-tags postgres`, which adds `github.com/lib/pq` for optional session storage.
+External dependencies are intentionally minimal. Default builds of three services use only the Go standard library. Kintai uses `github.com/lib/pq`. The price tracker and furigana middleware use `golang.org/x/net`. The postal API and price tracker use `golang.org/x/text`. `jlpt-quiz-api` stays stdlib-only unless it is built with `-tags postgres`, which adds `github.com/lib/pq` for optional session storage.
 
 ---
 
 ## Design Principles
 
-**Stdlib first.** The default answer to "should I add a package?" is no. Every external dependency is a deployment constraint, a security surface, and a maintenance burden. This portfolio shows that HTTP routing, JSON serialization, concurrency, and HTML parsing are available in the Go standard library without a framework.
+**Stdlib first.** The default answer to "should I add a package?" is no. Every external dependency is a deployment constraint, a security surface, and a maintenance burden. This portfolio shows that HTTP routing, JSON serialization and concurrency are available in the Go standard library without a framework.
 
-**Japanese law as code.** Three projects implement Japanese legal requirements as executable logic rather than configuration: the attendance API encodes 労働基準法 articles 32, 34, 37, and 39 as calculation functions; the invoice generator itemizes 10% and 8% rates for the 2023 インボイス制度; the holiday API derives public holiday dates from 国民の祝日に関する法律. The goal is for the code to read as a faithful translation of the law.
+**Japanese law as code.** Three projects model selected Japanese rules in Go. The attendance API encodes 労働基準法 articles 32, 34, 37, and 39 as calculation functions; the invoice generator itemizes 10% and 8% rates for the 2023 インボイス制度; the holiday API derives public holiday dates from 国民の祝日に関する法律. Verify the applicable rules and exceptions before using these examples for payroll, invoicing or business calendars.
 
 **Interface-driven extensibility.** The furigana middleware's `Annotator` interface lets you substitute MeCab, Kuromoji, or a cloud NLP API without touching the HTTP layer. The price tracker's platform scrapers share a common `ScrapeProduct` dispatcher. JLPT quiz sessions go through a `SessionRepository` so memory, snapshots, and PostgreSQL can share the same HTTP handlers.
 

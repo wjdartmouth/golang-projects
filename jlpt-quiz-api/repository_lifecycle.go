@@ -106,13 +106,16 @@ func activeSessionCount(ctx context.Context) int {
 	return store.ActiveCount()
 }
 
-func startExpiredSessionCleanup(repo SessionRepository) {
+func startExpiredSessionCleanup(repo SessionRepository) func() {
 	if repo == nil {
-		return
+		return func() {}
 	}
+	parent, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
 	go func() {
+		defer close(done)
 		cleanup := func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 			defer cancel()
 			if _, err := repo.DeleteExpired(ctx); err != nil {
 				log.Printf("JLPT expired session cleanup failed: %v", err)
@@ -121,8 +124,14 @@ func startExpiredSessionCleanup(repo SessionRepository) {
 		cleanup()
 		ticker := time.NewTicker(5 * time.Minute)
 		defer ticker.Stop()
-		for range ticker.C {
-			cleanup()
+		for {
+			select {
+			case <-parent.Done():
+				return
+			case <-ticker.C:
+				cleanup()
+			}
 		}
 	}()
+	return func() { stop(); <-done }
 }
