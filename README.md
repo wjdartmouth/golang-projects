@@ -19,6 +19,16 @@ microservices platform. Data is in-memory unless noted. Kintai supports PostgreS
 
 ---
 
+[Architecture and engineering decisions](docs/architecture.md) · [OpenAPI reference](docs/openapi/README.md) · [Coverage and benchmarks](docs/measurements.md)
+
+## Dashboards
+
+| [Kintai attendance](kintai-api/dashboard.html) | [Price tracker](price-tracker/dashboard.html) |
+|---|---|
+| [![Kintai attendance, employee hours and leave dashboard](docs/screenshots/kintai-api.png)](docs/screenshots/kintai-api.png) | [![Price tracker with marketplace comparisons and recent alerts](docs/screenshots/price-tracker.png)](docs/screenshots/price-tracker.png) |
+
+Both dashboards run locally with embedded sample data. Select a screenshot to view it full size.
+
 ## Table of Contents
 
 - [Projects](#projects)
@@ -35,23 +45,23 @@ microservices platform. Data is in-memory unless noted. Kintai supports PostgreS
 
 | # | Service | Folder | Port | Deps | Docs |
 |---|---------|--------|------|------|------|
-| 01 | 祝日 API | [holidays-api](./holidays-api/) | 8080 | stdlib | [README](./holidays-api/README.md) |
-| 02 | 請求書 API | [invoice-gen](./invoice-gen/) | 8081 | stdlib | [README](./invoice-gen/README.md) |
-| 03 | 郵便番号 API | [postal-api](./postal-api/) | 8082 | x/text | [README](./postal-api/README.md) |
-| 04 | JLPT クイズ | [jlpt-quiz-api](./jlpt-quiz-api/) | 8083 | stdlib; optional lib/pq | [README](./jlpt-quiz-api/README.md) |
-| 05 | 勤怠管理 API | [kintai-api](./kintai-api/) | 8084 | lib/pq | [README](./kintai-api/README.md) · [dashboard](./kintai-api/dashboard.html) |
-| 06 | 価格追跡 | [price-tracker](./price-tracker/) | 8085 | x/net, x/text | [README](./price-tracker/README.md) · [dashboard](./price-tracker/dashboard.html) |
-| 07 | 振仮名 MW | [furigana](./furigana/) | 8086 | x/net | [README](./furigana/README.md) · [demo](./furigana/demo.html) |
+| 01 | 祝日 API | [holidays-api](./holidays-api/) | 8080 | stdlib | [README](./holidays-api/README.md) · [API](docs/openapi/holidays-api.yaml) |
+| 02 | 請求書 API | [invoice-gen](./invoice-gen/) | 8081 | stdlib | [README](./invoice-gen/README.md) · [API](docs/openapi/invoice-gen.yaml) |
+| 03 | 郵便番号 API | [postal-api](./postal-api/) | 8082 | x/text | [README](./postal-api/README.md) · [API](docs/openapi/postal-api.yaml) |
+| 04 | JLPT クイズ | [jlpt-quiz-api](./jlpt-quiz-api/) | 8083 | stdlib; optional lib/pq | [README](./jlpt-quiz-api/README.md) · [API](docs/openapi/jlpt-quiz-api.yaml) |
+| 05 | 勤怠管理 API | [kintai-api](./kintai-api/) | 8084 | lib/pq | [README](./kintai-api/README.md) · [API](docs/openapi/kintai-api.yaml) · [dashboard](./kintai-api/dashboard.html) |
+| 06 | 価格追跡 | [price-tracker](./price-tracker/) | 8085 | x/net, x/text | [README](./price-tracker/README.md) · [API](docs/openapi/price-tracker.yaml) · [dashboard](./price-tracker/dashboard.html) |
+| 07 | 振仮名 MW | [furigana](./furigana/) | 8086 | x/net | [README](./furigana/README.md) · [API](docs/openapi/furigana.yaml) · [demo](./furigana/demo.html) |
 
 ### 01 — 祝日 API (Japanese Holidays)
 
-Computes Japan's national holiday calendar from **国民の祝日に関する法律**, not a static table: fixed dates, Happy Monday rules, equinox approximations, and 振替休日 chaining. Check whether a date is a business day, or ask for the next working day after weekends and holidays.
+Models Japan’s national holidays using fixed dates, Happy Monday rules, equinox approximations and 振替休日 chaining. Verify exceptional dates against the official calendar. Check whether a date is a business day, or ask for the next working day after weekends and holidays.
 
 See [holidays-api/README.md](./holidays-api/README.md) for endpoints. Run with `cd holidays-api && go run .` (port 8080).
 
 ### 02 — 請求書 API (Invoice Generator)
 
-Builds Japan-compliant invoices with **インボイス制度** support: 10% standard and 8% reduced consumption tax, per-line itemization, registration-number display, and tax-rate subtotals. Returns JSON or print-ready HTML (Noto Sans JP, `@media print`).
+Builds sample invoices for the **インボイス制度** with 10% standard and 8% reduced consumption tax, per-line itemization, registration-number display, and tax-rate subtotals. Returns JSON or print-ready HTML (Noto Sans JP, `@media print`).
 
 See [invoice-gen/README.md](./invoice-gen/README.md) for the request body and endpoints. Run with `cd invoice-gen && go run .` (port 8081), then open `/api/v1/invoice/preview`.
 
@@ -77,7 +87,7 @@ See [kintai-api/README.md](./kintai-api/README.md) for endpoints and the tenure 
 
 ### 06 — 価格追跡 (Price Tracker)
 
-Monitors product prices on 楽天市場, Yahoo!ショッピング, Amazon.co.jp, メルカリ, and au PAYマーケット. Handles Shift-JIS / EUC-JP pages, polite delays, target-price / drop / all-time-low / back-in-stock alerts, and a CLI scrape mode. Also available as a [standalone repository](https://github.com/wjdartmouth/price-tracker); the copy in this collection lives at `price-tracker/`. `dashboard.html` is a standalone browser mock; open the file directly.
+Monitors product prices on 楽天市場, Yahoo!ショッピング, Amazon.co.jp and メルカリ. The au PAYマーケット entry has metadata only. Handles Shift-JIS / EUC-JP pages, polite delays, target-price / drop / all-time-low / back-in-stock alerts, and a CLI scrape mode. Also available as a [standalone repository](https://github.com/wjdartmouth/price-tracker); the copy in this collection lives at `price-tracker/`. `dashboard.html` is a standalone browser mock; open the file directly.
 
 See [price-tracker/README.md](./price-tracker/README.md) for API, CLI, and environment variables. Run with `cd price-tracker && go run .` (port 8085, overridable with `PORT`).
 
@@ -151,7 +161,8 @@ golang-projects/
 │   └── README.md
 │
 ├── httpkit/                # HTTP limits, logging, errors and shutdown
-├── scripts/verify-go.sh   # Build, test, and vet all seven modules
+├── docs/                  # API specifications, diagrams, measurements and screenshots
+├── scripts/               # Verify modules and generate coverage and benchmark reports
 ├── .github/workflows/     # Go verify, JLPT PostgreSQL, Jekyll
 ├── docker-compose.yml     # Starts all 7 services; optional JLPT PostgreSQL profile
 ├── index.html             # GitHub Pages overview
@@ -247,6 +258,15 @@ GitHub Actions checks formatting with `gofmt` and runs the tests with the Go rac
 VERIFY_RACE=1 bash scripts/verify-go.sh
 ```
 
+Generate HTML coverage for each module and run the seven [benchmarks](docs/measurements.md) locally.
+
+```bash
+bash scripts/report-go.sh
+cat reports/summary.md
+```
+
+[GitHub Actions](https://github.com/wjdartmouth/golang-projects/actions/workflows/go-verify.yml) publishes the summary and a downloadable `go-reports` artifact with profiles, HTML and raw benchmark results. CI also validates all seven [OpenAPI specifications](docs/openapi/README.md).
+
 CI also exercises Kintai against a disposable PostgreSQL 17 database. A separate JLPT PostgreSQL workflow runs when `jlpt-quiz-api/` or `httpkit/` changes. Run the JLPT adapter tests against a disposable, migrated database.
 
 ```bash
@@ -277,9 +297,9 @@ External dependencies are intentionally minimal. Default builds of three service
 
 ## Design Principles
 
-**Stdlib first.** The default answer to "should I add a package?" is no. Every external dependency is a deployment constraint, a security surface, and a maintenance burden. This portfolio shows that HTTP routing, JSON serialization, concurrency, and HTML parsing are available in the Go standard library without a framework.
+**Stdlib first.** The default answer to "should I add a package?" is no. Every external dependency is a deployment constraint, a security surface, and a maintenance burden. This portfolio shows that HTTP routing, JSON serialization and concurrency are available in the Go standard library without a framework.
 
-**Japanese law as code.** Three projects implement Japanese legal requirements as executable logic rather than configuration: the attendance API encodes 労働基準法 articles 32, 34, 37, and 39 as calculation functions; the invoice generator itemizes 10% and 8% rates for the 2023 インボイス制度; the holiday API derives public holiday dates from 国民の祝日に関する法律. The goal is for the code to read as a faithful translation of the law.
+**Japanese law as code.** Three projects model selected Japanese rules in Go. The attendance API encodes 労働基準法 articles 32, 34, 37, and 39 as calculation functions; the invoice generator itemizes 10% and 8% rates for the 2023 インボイス制度; the holiday API derives public holiday dates from 国民の祝日に関する法律. Verify the applicable rules and exceptions before using these examples for payroll, invoicing or business calendars.
 
 **Interface-driven extensibility.** The furigana middleware's `Annotator` interface lets you substitute MeCab, Kuromoji, or a cloud NLP API without touching the HTTP layer. The price tracker's platform scrapers share a common `ScrapeProduct` dispatcher. JLPT quiz sessions go through a `SessionRepository` so memory, snapshots, and PostgreSQL can share the same HTTP handlers.
 
