@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -19,10 +20,13 @@ import (
 	"strings"
 	"sync"
 	"time"
+	_ "time/tzdata"
 
 	"golang.org/x/net/html"
 	"golang.org/x/text/encoding/japanese"
 	"golang.org/x/text/transform"
+
+	"github.com/wjdartmouth/golang-projects/httpkit"
 )
 
 // ─────────────────────────────────────────────
@@ -214,6 +218,7 @@ func histKey(productID string, platform Platform) string {
 
 // Scraper handles the actual HTTP fetch + price extraction
 type Scraper struct {
+	ctx        context.Context
 	client     *http.Client
 	userAgents []string
 	delay      time.Duration
@@ -221,9 +226,13 @@ type Scraper struct {
 
 func newScraper() *Scraper {
 	return &Scraper{
+		ctx: context.Background(),
 		client: &http.Client{
 			Timeout: 15 * time.Second,
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
+				if !allowedURL(req.URL, "") {
+					return fmt.Errorf("unsupported redirect")
+				}
 				if len(via) >= 5 {
 					return fmt.Errorf("too many redirects")
 				}
@@ -242,11 +251,19 @@ func newScraper() *Scraper {
 }
 
 func (s *Scraper) fetch(targetURL string) ([]byte, error) {
+	u, err := url.Parse(targetURL)
+	if err != nil || !allowedURL(u, "") {
+		return nil, fmt.Errorf("unsupported marketplace URL")
+	}
 	// Polite delay to avoid rate limiting
 	jitter := time.Duration(rand.Intn(1000)) * time.Millisecond
-	time.Sleep(s.delay + jitter)
+	select {
+	case <-s.ctx.Done():
+		return nil, s.ctx.Err()
+	case <-time.After(s.delay + jitter):
+	}
 
-	req, err := http.NewRequest("GET", targetURL, nil)
+	req, err := http.NewRequestWithContext(s.ctx, "GET", targetURL, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +273,6 @@ func (s *Scraper) fetch(targetURL string) ([]byte, error) {
 	req.Header.Set("User-Agent", ua)
 	req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8")
 	req.Header.Set("Accept-Language", "ja-JP,ja;q=0.9,en-US;q=0.8,en;q=0.7")
-	req.Header.Set("Accept-Encoding", "gzip, deflate, br")
 	req.Header.Set("Cache-Control", "no-cache")
 	req.Header.Set("Referer", "https://www.google.co.jp/")
 
@@ -275,7 +291,11 @@ func (s *Scraper) fetch(targetURL string) ([]byte, error) {
 
 	// Detect charset and handle Shift-JIS (common on older Japanese sites)
 	contentType := resp.Header.Get("Content-Type")
-	body, err := io.ReadAll(resp.Body)
+	const maxPage = 8 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxPage+1))
+	if len(body) > maxPage {
+		return nil, fmt.Errorf("marketplace page exceeds 8 MiB")
+	}
 	if err != nil {
 		return nil, fmt.Errorf("body read error: %w", err)
 	}
@@ -934,16 +954,19 @@ func max(a, b int) int {
 type Scheduler struct {
 	scraper  *Scraper
 	interval time.Duration
-	stopCh   chan struct{}
+	cancel   context.CancelFunc
+	workers  sync.WaitGroup
 	running  bool
 	mu       sync.Mutex
 }
 
 func newScheduler(scraper *Scraper, interval time.Duration) *Scheduler {
+	ctx, cancel := context.WithCancel(context.Background())
+	scraper.ctx = ctx
 	return &Scheduler{
 		scraper:  scraper,
 		interval: interval,
-		stopCh:   make(chan struct{}),
+		cancel:   cancel,
 	}
 }
 
@@ -956,7 +979,7 @@ func (sc *Scheduler) Start() {
 	sc.running = true
 	sc.mu.Unlock()
 
-	go func() {
+	sc.workers.Go(func() {
 		log.Printf("スケジューラー開始: チェック間隔 %v", sc.interval)
 		// Initial run
 		sc.runChecks()
@@ -968,16 +991,17 @@ func (sc *Scheduler) Start() {
 			select {
 			case <-ticker.C:
 				sc.runChecks()
-			case <-sc.stopCh:
+			case <-sc.scraper.ctx.Done():
 				log.Println("スケジューラー停止")
 				return
 			}
 		}
-	}()
+	})
 }
 
 func (sc *Scheduler) Stop() {
-	close(sc.stopCh)
+	sc.cancel()
+	sc.workers.Wait()
 }
 
 func (sc *Scheduler) runChecks() {
@@ -992,6 +1016,9 @@ func (sc *Scheduler) runChecks() {
 
 	for _, product := range products {
 		for _, listing := range product.Listings {
+			if sc.scraper.ctx.Err() != nil {
+				return
+			}
 			if !listing.IsActive {
 				continue
 			}
@@ -1283,7 +1310,7 @@ func handleProducts(w http.ResponseWriter, r *http.Request) {
 // POST /api/v1/products
 func handleCreateProduct(w http.ResponseWriter, r *http.Request) {
 	var p TrackedProduct
-	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+	if err := httpkit.Decode(r, &p); err != nil {
 		writeError(w, 400, "invalid_json", "JSONの形式が正しくありません")
 		return
 	}
@@ -1292,6 +1319,19 @@ func handleCreateProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if p.TargetPrice < 0 || p.AlertPct < 0 || p.AlertPct > 100 || len(p.Listings) > len(platformMeta) {
+		writeError(w, 400, "invalid_product", "Invalid alert settings or listing count")
+		return
+	}
+	seen := map[Platform]bool{}
+	for _, listing := range p.Listings {
+		u, err := url.Parse(listing.URL)
+		if err != nil || listing.Platform == "" || !allowedURL(u, listing.Platform) || seen[listing.Platform] {
+			writeError(w, 400, "invalid_listing", "Use a unique supported platform and its HTTPS product URL")
+			return
+		}
+		seen[listing.Platform] = true
+	}
 	store.mu.Lock()
 	p.ID = fmt.Sprintf("prod-%03d", len(store.products)+1)
 	p.IsActive = true
@@ -1546,8 +1586,11 @@ func handleManualScrape(w http.ResponseWriter, r *http.Request, productID string
 	}
 
 	// Run in background
-	go func() {
+	sc.workers.Go(func() {
 		for _, listing := range listings {
+			if sc.scraper.ctx.Err() != nil {
+				return
+			}
 			if !listing.IsActive {
 				continue
 			}
@@ -1562,7 +1605,7 @@ func handleManualScrape(w http.ResponseWriter, r *http.Request, productID string
 
 			log.Printf("手動スクレイプ完了 [%s] %s: ¥%s", listing.Platform, product.Name, formatPrice(pp.Price))
 		}
-	}()
+	})
 
 	writeJSON(w, 202, map[string]string{
 		"message":    "スクレイプを開始しました",
@@ -1659,7 +1702,7 @@ func runCLI(args []string) {
 // ─────────────────────────────────────────────
 
 func main() {
-	rand.Seed(time.Now().UnixNano())
+	httpkit.ConfigureLogging("price-tracker")
 
 	// CLI mode: if -url flag or non-flag args present
 	if len(os.Args) > 1 && os.Args[1] == "scrape" {
@@ -1673,12 +1716,13 @@ func main() {
 	intervalStr := os.Getenv("CHECK_INTERVAL")
 	interval := 30 * time.Minute
 	if intervalStr != "" {
-		if d, err := time.ParseDuration(intervalStr); err == nil {
+		if d, err := time.ParseDuration(intervalStr); err == nil && d > 0 {
 			interval = d
 		}
 	}
 
 	scheduler := newScheduler(scraper, interval)
+	defer scheduler.Stop()
 
 	// Only start scheduler in production (not during demo)
 	if os.Getenv("AUTO_SCRAPE") == "true" {
@@ -1702,29 +1746,48 @@ func main() {
 
 		switch {
 		case path == "/products" || path == "/products/":
-			if r.Method == http.MethodGet {
+			if !httpkit.Method(w, r, "GET", "POST") {
+				return
+			}
+			if r.Method != "POST" {
 				handleProducts(w, r)
 			} else if r.Method == http.MethodPost {
 				handleCreateProduct(w, r)
 			}
 
 		case len(parts) == 3 && parts[0] == "products" && parts[2] == "history":
+			if !httpkit.Method(w, r, "GET") {
+				return
+			}
 			handlePriceHistory(w, r, parts[1])
 
 		case len(parts) == 3 && parts[0] == "products" && parts[2] == "compare":
+			if !httpkit.Method(w, r, "GET") {
+				return
+			}
 			handleCompare(w, r, parts[1])
 
 		case len(parts) == 3 && parts[0] == "products" && parts[2] == "scrape":
+			if !httpkit.Method(w, r, "POST") {
+				return
+			}
 			handleManualScrape(w, r, parts[1], scheduler)
 
 		case path == "/alerts" || path == "/alerts/":
-			handleAlerts(w, r)
+			if httpkit.Method(w, r, "GET") {
+				handleAlerts(w, r)
+			}
 
 		case len(parts) == 3 && parts[0] == "alerts" && parts[2] == "read":
+			if !httpkit.Method(w, r, "POST") {
+				return
+			}
 			handleMarkRead(w, r, parts[1])
 
 		case path == "/stats":
-			handleStats(w, r)
+			if httpkit.Method(w, r, "GET") {
+				handleStats(w, r)
+			}
 
 		default:
 			writeError(w, 404, "not_found", fmt.Sprintf("エンドポイントが見つかりません: %s", path))
@@ -1732,17 +1795,20 @@ func main() {
 	})
 
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+		store.mu.RLock()
+		productCount := len(store.products)
+		store.mu.RUnlock()
 		writeJSON(w, 200, map[string]interface{}{
 			"status":   "ok",
 			"service":  "価格追跡サービス",
 			"version":  "1.0.0",
-			"products": len(store.products),
+			"products": productCount,
 		})
 	})
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
-			http.NotFound(w, r)
+			httpkit.Error(w, 404, "not_found", "Endpoint not found")
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -1782,7 +1848,9 @@ CLIモード:
 
 	log.Printf("価格追跡サービス 起動中: http://localhost:%s", port)
 	log.Printf("対応プラットフォーム: 楽天市場, Yahoo!ショッピング, Amazon.co.jp, メルカリ")
-	log.Fatal(http.ListenAndServe(":"+port, mux))
+	if err := httpkit.Serve(":"+port, mux); err != nil {
+		log.Fatal(err)
+	}
 }
 
 // urlDomain extracts domain from URL string
@@ -1792,4 +1860,19 @@ func urlDomain(rawURL string) string {
 		return rawURL
 	}
 	return u.Host
+}
+
+func allowedURL(u *url.URL, platform Platform) bool {
+	if u.Scheme != "https" || u.User != nil || u.Port() != "" {
+		return false
+	}
+	for p, meta := range platformMeta {
+		if p == PlatformAuPay || (platform != "" && p != platform) {
+			continue
+		}
+		if "https://"+strings.ToLower(u.Host) == meta.BaseURL {
+			return true
+		}
+	}
+	return false
 }

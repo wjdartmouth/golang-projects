@@ -3,11 +3,14 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"log"
 	"math"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/wjdartmouth/golang-projects/httpkit"
 )
 
 // Japan consumption tax rates
@@ -211,7 +214,7 @@ func renderHTML(inv InvoiceResult, req InvoiceRequest) string {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>請求書 ` + inv.InvoiceNo + `</title>
+<title>請求書 ` + html.EscapeString(inv.InvoiceNo) + `</title>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap');
   * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -255,10 +258,10 @@ func renderHTML(inv InvoiceResult, req InvoiceRequest) string {
   <div class="header">
     <div class="title">請求書</div>
     <div class="invoice-meta">
-      <div class="invoice-no">No. ` + inv.InvoiceNo + `</div>
+      <div class="invoice-no">No. ` + html.EscapeString(inv.InvoiceNo) + `</div>
       <div class="dates">
-        発行日：` + formatDate(inv.IssueDate) + `<br>
-        支払期限：` + formatDate(inv.DueDate) + `
+        発行日：` + html.EscapeString(formatDate(inv.IssueDate)) + `<br>
+        支払期限：` + html.EscapeString(formatDate(inv.DueDate)) + `
       </div>
     </div>
   </div>
@@ -266,24 +269,24 @@ func renderHTML(inv InvoiceResult, req InvoiceRequest) string {
   <div class="parties">
     <div class="party-box">
       <div class="party-label">請求先 / Bill To</div>
-      <div class="party-name">` + inv.Buyer.Name + ` 御中</div>
-      <div class="party-detail">` + inv.Buyer.Address + `</div>
+      <div class="party-name">` + html.EscapeString(inv.Buyer.Name) + ` 御中</div>
+      <div class="party-detail">` + html.EscapeString(inv.Buyer.Address) + `</div>
     </div>
     <div class="party-box">
       <div class="party-label">請求元 / From</div>
-      <div class="party-name">` + inv.Seller.Name + `</div>
+      <div class="party-name">` + html.EscapeString(inv.Seller.Name) + `</div>
       <div class="party-detail">
-        ` + inv.Seller.Address)
+        ` + html.EscapeString(inv.Seller.Address))
 
 	if inv.Seller.Phone != "" {
-		sb.WriteString(`<br>TEL: ` + inv.Seller.Phone)
+		sb.WriteString(`<br>TEL: ` + html.EscapeString(inv.Seller.Phone))
 	}
 	if inv.Seller.Email != "" {
-		sb.WriteString(`<br>` + inv.Seller.Email)
+		sb.WriteString(`<br>` + html.EscapeString(inv.Seller.Email))
 	}
 	sb.WriteString(`</div>`)
 	if inv.Seller.RegNo != "" {
-		sb.WriteString(`<div class="reg-no">登録番号 ` + inv.Seller.RegNo + `</div>`)
+		sb.WriteString(`<div class="reg-no">登録番号 ` + html.EscapeString(inv.Seller.RegNo) + `</div>`)
 	}
 	sb.WriteString(`</div></div>`)
 
@@ -319,8 +322,8 @@ func renderHTML(inv InvoiceResult, req InvoiceRequest) string {
         <td>%.0f%%</td>
         <td>%s</td>
       </tr>`,
-			item.Description, reducedMark,
-			item.Quantity, unit,
+			html.EscapeString(item.Description), reducedMark,
+			item.Quantity, html.EscapeString(unit),
 			formatAmount(int64(item.UnitPrice)),
 			item.TaxRate*100,
 			formatAmount(item.Amount),
@@ -364,18 +367,18 @@ func renderHTML(inv InvoiceResult, req InvoiceRequest) string {
 		sb.WriteString(`<div class="bank-info">
     <h3>お振込先 / Payment Details</h3>
     <div class="bank-detail">
-      ` + inv.BankInfo.BankName + ` ` + inv.BankInfo.BranchName + `支店<br>
-      ` + inv.BankInfo.AccountType + ` ` + inv.BankInfo.AccountNo + `<br>
-      口座名義：` + inv.BankInfo.AccountName + `
+      ` + html.EscapeString(inv.BankInfo.BankName) + ` ` + html.EscapeString(inv.BankInfo.BranchName) + `支店<br>
+      ` + html.EscapeString(inv.BankInfo.AccountType) + ` ` + html.EscapeString(inv.BankInfo.AccountNo) + `<br>
+      口座名義：` + html.EscapeString(inv.BankInfo.AccountName) + `
     </div>`)
 		if inv.PaymentNote != "" {
-			sb.WriteString(`<div style="margin-top:8px;font-size:11px;color:#888">` + inv.PaymentNote + `</div>`)
+			sb.WriteString(`<div style="margin-top:8px;font-size:11px;color:#888">` + html.EscapeString(inv.PaymentNote) + `</div>`)
 		}
 		sb.WriteString(`</div>`)
 	}
 
 	if inv.Notes != "" {
-		sb.WriteString(`<div class="notes">備考：` + inv.Notes + `</div>`)
+		sb.WriteString(`<div class="notes">備考：` + html.EscapeString(inv.Notes) + `</div>`)
 	}
 
 	sb.WriteString(`
@@ -405,7 +408,7 @@ func writeJSON(w http.ResponseWriter, status int, v interface{}) {
 }
 
 func handleGenerate(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodGet {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
 		// Return sample invoice
 		sample := sampleRequest()
 		result := computeInvoice(sample)
@@ -414,7 +417,7 @@ func handleGenerate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req InvoiceRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := httpkit.Decode(r, &req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error":   "invalid_json",
 			"message": "JSONの形式が正しくありません",
@@ -430,6 +433,28 @@ func handleGenerate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if len(req.Items) == 0 || len(req.Items) > 1000 {
+		httpkit.Error(w, 400, "invalid_items", "Provide 1 to 1000 invoice items")
+		return
+	}
+	for i := range req.Items {
+		item := &req.Items[i]
+		if item.IsReduced && item.TaxRate == 0 {
+			item.TaxRate = TaxRateReduced
+		}
+		if item.Quantity <= 0 || item.UnitPrice < 0 || item.Quantity*item.UnitPrice > 1e12 ||
+			(item.TaxRate != 0 && item.TaxRate != TaxRateStandard && item.TaxRate != TaxRateReduced) || (item.IsReduced && item.TaxRate != TaxRateReduced) {
+			httpkit.Error(w, 400, "invalid_item", "Invalid quantity, price or tax rate")
+			return
+		}
+		item.IsReduced = item.TaxRate == TaxRateReduced
+	}
+	for _, date := range []string{req.IssueDate, req.DueDate} {
+		if _, err := time.Parse(time.DateOnly, date); date != "" && err != nil {
+			httpkit.Error(w, 400, "invalid_date", "Use YYYY-MM-DD")
+			return
+		}
+	}
 	if req.InvoiceNo == "" {
 		req.InvoiceNo = fmt.Sprintf("INV-%s-%04d",
 			time.Now().Format("200601"),
@@ -491,16 +516,17 @@ func sampleRequest() InvoiceRequest {
 }
 
 func main() {
+	httpkit.ConfigureLogging("invoice-gen")
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("/api/v1/invoice/generate", handleGenerate)
-	mux.HandleFunc("/api/v1/invoice/preview", handlePreview)
+	mux.HandleFunc("/api/v1/invoice/generate", httpkit.Allow(handleGenerate, "GET", "POST"))
+	mux.HandleFunc("/api/v1/invoice/preview", httpkit.Allow(handlePreview, "GET"))
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "service": "請求書API"})
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
-			http.NotFound(w, r)
+			httpkit.Error(w, 404, "not_found", "Endpoint not found")
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -508,7 +534,7 @@ func main() {
 	})
 
 	log.Println("請求書API 起動中: http://localhost:8081")
-	if err := http.ListenAndServe(":8081", mux); err != nil {
+	if err := httpkit.Serve(":8081", mux); err != nil {
 		log.Fatal(err)
 	}
 }

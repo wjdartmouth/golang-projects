@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/wjdartmouth/golang-projects/httpkit"
 )
 
 // Holiday represents a Japanese national holiday
@@ -373,25 +375,18 @@ func weekdayJa(w time.Weekday) string {
 	return names[w]
 }
 
-func loggingMiddleware(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		start := time.Now()
-		next(w, r)
-		log.Printf("%s %s %s %v", r.Method, r.URL.Path, r.RemoteAddr, time.Since(start))
-	}
-}
-
 func main() {
+	httpkit.ConfigureLogging("holidays-api")
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("/health", loggingMiddleware(handleHealth))
-	mux.HandleFunc("/api/v1/holidays", loggingMiddleware(handleHolidays))
-	mux.HandleFunc("/api/v1/check", loggingMiddleware(handleCheck))
-	mux.HandleFunc("/api/v1/next-business-day", loggingMiddleware(handleNextBusinessDay))
+	mux.HandleFunc("/health", httpkit.Allow(handleHealth, "GET"))
+	mux.HandleFunc("/api/v1/holidays", httpkit.Allow(handleHolidays, "GET"))
+	mux.HandleFunc("/api/v1/check", httpkit.Allow(handleCheck, "GET"))
+	mux.HandleFunc("/api/v1/next-business-day", httpkit.Allow(handleNextBusinessDay, "GET"))
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
-			http.NotFound(w, r)
+			httpkit.Error(w, 404, "not_found", "Endpoint not found")
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -409,7 +404,7 @@ func main() {
 
 	port := ":8080"
 	log.Printf("祝日API サーバー起動中: http://localhost%s", port)
-	if err := http.ListenAndServe(port, mux); err != nil {
+	if err := httpkit.Serve(port, mux); err != nil {
 		log.Fatal(err)
 	}
 }

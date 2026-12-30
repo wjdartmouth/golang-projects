@@ -125,3 +125,27 @@ func TestInvoiceTaxRoundingPerRate(t *testing.T) {
 		t.Errorf("fractional tax from separate rates combined to %d", split.TotalTax)
 	}
 }
+
+func TestInvoiceInputAndEscaping(t *testing.T) {
+	for _, body := range []string{
+		`{"seller_name":"A","buyer_name":"B","items":[]}`,
+		`{"seller_name":"A","buyer_name":"B","items":[{"quantity":1,"unit_price":-10}]}`,
+		`{"seller_name":"A","buyer_name":"B","items":[{"quantity":1,"unit_price":10,"tax_rate":2}]}`,
+	} {
+		w := httptest.NewRecorder()
+		handleGenerate(w, httptest.NewRequest("POST", "/", strings.NewReader(body)))
+		if w.Code != 400 {
+			t.Errorf("accepted invalid invoice %s", body)
+		}
+	}
+	req := sampleRequest()
+	req.SellerName = "<company>"
+	req.Items[0].Description = "<description>"
+	req.Notes = "<notes>"
+	result := computeInvoice(req)
+	for _, text := range []string{"company", "description", "notes"} {
+		if !strings.Contains(result.HTML, "&lt;"+text+"&gt;") {
+			t.Errorf("unescaped %s", text)
+		}
+	}
+}

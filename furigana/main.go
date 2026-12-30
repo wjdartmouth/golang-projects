@@ -41,6 +41,8 @@ import (
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+
+	"github.com/wjdartmouth/golang-projects/httpkit"
 )
 
 // ─────────────────────────────────────────────
@@ -813,8 +815,9 @@ func writeJSON(w http.ResponseWriter, status int, v interface{}) {
 
 // annotateHandler handles POST /api/v1/annotate
 // Accepts JSON: {"text": "漢字テスト", "mode": "hiragana"} or raw HTML body
-func annotateHandler(mw *Middleware) http.HandlerFunc {
+func annotateHandler(base *Middleware) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		mw := *base
 		if r.Method == http.MethodOptions {
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
@@ -831,21 +834,27 @@ func annotateHandler(mw *Middleware) http.HandlerFunc {
 				HTML string `json:"html"`
 				Mode string `json:"mode"`
 			}
-			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-				writeJSON(w, 400, map[string]string{"error": "invalid JSON"})
+			if err := httpkit.Decode(r, &req); err != nil {
+				httpkit.Error(w, 400, "invalid_json", "invalid JSON")
 				return
 			}
 
 			// Override mode if provided
 			if req.Mode != "" {
-				mw.opts.Mode = Mode(req.Mode)
+				switch Mode(req.Mode) {
+				case ModeHiragana, ModeKatakana, ModeRomaji:
+					mw.opts.Mode = Mode(req.Mode)
+				default:
+					httpkit.Error(w, 400, "invalid_mode", "Unsupported reading mode")
+					return
+				}
 			}
 
 			if req.Text != "" {
 				// Plain text annotation
 				tokens, err := mw.annotator.Annotate(req.Text)
 				if err != nil {
-					writeJSON(w, 500, map[string]string{"error": err.Error()})
+					httpkit.Error(w, 500, "annotation_failed", "Could not process document")
 					return
 				}
 				type TokenResponse struct {
@@ -880,7 +889,7 @@ func annotateHandler(mw *Middleware) http.HandlerFunc {
 			if req.HTML != "" {
 				result, stats, err := mw.InjectFurigana(req.HTML)
 				if err != nil {
-					writeJSON(w, 500, map[string]string{"error": err.Error()})
+					httpkit.Error(w, 500, "annotation_failed", "Could not process document")
 					return
 				}
 				writeJSON(w, 200, map[string]interface{}{
@@ -893,19 +902,19 @@ func annotateHandler(mw *Middleware) http.HandlerFunc {
 				return
 			}
 
-			writeJSON(w, 400, map[string]string{"error": "provide 'text' or 'html' field"})
+			httpkit.Error(w, 400, "missing_content", "provide 'text' or 'html' field")
 			return
 		}
 
 		// Raw HTML body
 		body, err := io.ReadAll(io.LimitReader(r.Body, mw.opts.MaxBodyBytes))
 		if err != nil {
-			http.Error(w, "failed to read body", 500)
+			httpkit.Error(w, 500, "annotation_failed", "Could not process document")
 			return
 		}
 		result, stats, err := mw.InjectFurigana(string(body))
 		if err != nil {
-			http.Error(w, err.Error(), 500)
+			httpkit.Error(w, 500, "annotation_failed", "Could not process document")
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -919,13 +928,13 @@ func lookupHandler(mw *Middleware) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		word := r.URL.Query().Get("word")
 		if word == "" {
-			writeJSON(w, 400, map[string]string{"error": "provide ?word= parameter"})
+			httpkit.Error(w, 400, "missing_word", "provide ?word= parameter")
 			return
 		}
 
 		da, ok := mw.annotator.(*DictAnnotator)
 		if !ok {
-			writeJSON(w, 503, map[string]string{"error": "lookup only available with built-in annotator"})
+			httpkit.Error(w, 503, "lookup_unavailable", "lookup only available with built-in annotator")
 			return
 		}
 
@@ -1245,10 +1254,19 @@ func runServer() {
 
 	// Wrap the demo page with furigana middleware
 	mux := http.NewServeMux()
-	mux.Handle("/", mw.Wrap(http.HandlerFunc(demoHandler(mw))))
-	mux.HandleFunc("/api/v1/annotate", annotateHandler(mw))
-	mux.HandleFunc("/api/v1/lookup", lookupHandler(mw))
-	mux.HandleFunc("/api/v1/stats", statsHandler(mw))
+	demo := mw.Wrap(http.HandlerFunc(demoHandler(mw)))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			httpkit.Error(w, 404, "not_found", "Endpoint not found")
+			return
+		}
+		if httpkit.Method(w, r, "GET") {
+			demo.ServeHTTP(w, r)
+		}
+	})
+	mux.HandleFunc("/api/v1/annotate", httpkit.Allow(annotateHandler(mw), "POST"))
+	mux.HandleFunc("/api/v1/lookup", httpkit.Allow(lookupHandler(mw), "GET"))
+	mux.HandleFunc("/api/v1/stats", httpkit.Allow(statsHandler(mw), "GET"))
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]interface{}{
 			"status": "ok", "service": "furigana-middleware",
@@ -1258,10 +1276,13 @@ func runServer() {
 
 	log.Printf("ふりがな注入サーバー起動: http://localhost:%s", port)
 	log.Printf("バックエンド: %s", mw.annotator.Name())
-	log.Fatal(http.ListenAndServe(":"+port, mux))
+	if err := httpkit.Serve(":"+port, mux); err != nil {
+		log.Fatal(err)
+	}
 }
 
 func main() {
+	httpkit.ConfigureLogging("furigana")
 	runCLI()
 }
 

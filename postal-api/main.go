@@ -13,6 +13,8 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/text/encoding/japanese"
+
+	"github.com/wjdartmouth/golang-projects/httpkit"
 )
 
 // PostalRecord holds address data for a single postal code
@@ -325,6 +327,7 @@ func handleStats(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
+	httpkit.ConfigureLogging("postal-api")
 	// Try to load CSV, fall back to sample data
 	csvPath := os.Getenv("POSTAL_CSV")
 	if csvPath == "" {
@@ -337,16 +340,16 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1/postal/lookup", handleLookup)
-	mux.HandleFunc("/api/v1/postal/search", handleSearch)
-	mux.HandleFunc("/api/v1/postal/validate", handleValidate)
-	mux.HandleFunc("/api/v1/postal/stats", handleStats)
+	mux.HandleFunc("/api/v1/postal/lookup", httpkit.Allow(handleLookup, "GET"))
+	mux.HandleFunc("/api/v1/postal/search", httpkit.Allow(handleSearch, "GET"))
+	mux.HandleFunc("/api/v1/postal/validate", httpkit.Allow(handleValidate, "GET"))
+	mux.HandleFunc("/api/v1/postal/stats", httpkit.Allow(handleStats, "GET"))
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "service": "郵便番号API"})
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
-			http.NotFound(w, r)
+			httpkit.Error(w, 404, "not_found", "Endpoint not found")
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -365,7 +368,7 @@ func main() {
 	})
 
 	log.Println("郵便番号API 起動中: http://localhost:8082")
-	if err := http.ListenAndServe(":8082", mux); err != nil {
+	if err := httpkit.Serve(":8082", mux); err != nil {
 		log.Fatal(err)
 	}
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -15,6 +16,8 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"github.com/wjdartmouth/golang-projects/httpkit"
 )
 
 //go:embed data/vocab/*.json data/kanji/*.json data/grammar/*.json
@@ -919,7 +922,7 @@ func handleQuizStart(w http.ResponseWriter, r *http.Request) {
 		Mode  QuizMode  `json:"mode"`
 		Count int       `json:"count"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := httpkit.Decode(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_json", "JSONの形式が正しくありません")
 		return
 	}
@@ -1029,7 +1032,7 @@ func handleQuizAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req AnswerRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err := httpkit.Decode(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_json", "JSONの形式が正しくありません")
 		return
 	}
@@ -1181,7 +1184,7 @@ func handleHealth(w http.ResponseWriter, r *http.Request) {
 
 func handleDemo(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" && r.URL.Path != "/index.html" && r.URL.Path != "/demo.html" {
-		http.NotFound(w, r)
+		httpkit.Error(w, 404, "not_found", "Endpoint not found")
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -1190,43 +1193,41 @@ func handleDemo(w http.ResponseWriter, r *http.Request) {
 	w.Write(demoHTML)
 }
 
-func loggingMiddleware(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		start := time.Now()
-		next(w, r)
-		log.Printf("[%s] %s %s — %v", r.Method, r.URL.Path, r.RemoteAddr, time.Since(start))
-	}
-}
-
 func router() http.Handler {
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("/api/v1/vocabulary", loggingMiddleware(handleVocabulary))
-	mux.HandleFunc("/api/v1/vocabulary/random", loggingMiddleware(handleRandom))
-	mux.HandleFunc("/api/v1/vocabulary/", loggingMiddleware(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/vocabulary", httpkit.Allow(handleVocabulary, "GET"))
+	mux.HandleFunc("/api/v1/vocabulary/random", httpkit.Allow(handleRandom, "GET"))
+	mux.HandleFunc("/api/v1/vocabulary/", func(w http.ResponseWriter, r *http.Request) {
+		if !httpkit.Method(w, r, "GET") {
+			return
+		}
 		id := strings.TrimPrefix(r.URL.Path, "/api/v1/vocabulary/")
 		if id == "" {
 			handleVocabulary(w, r)
 			return
 		}
 		handleVocabularyOne(w, r, id)
-	}))
+	})
 
-	mux.HandleFunc("/api/v1/quiz/start", loggingMiddleware(func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/quiz/start", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost && r.Method != http.MethodOptions {
 			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "POST メソッドのみ対応")
 			return
 		}
 		handleQuizStart(w, r)
-	}))
-	mux.HandleFunc("/api/v1/quiz/answer", loggingMiddleware(func(w http.ResponseWriter, r *http.Request) {
+	})
+	mux.HandleFunc("/api/v1/quiz/answer", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost && r.Method != http.MethodOptions {
 			writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "POST メソッドのみ対応")
 			return
 		}
 		handleQuizAnswer(w, r)
-	}))
-	mux.HandleFunc("/api/v1/quiz/", loggingMiddleware(func(w http.ResponseWriter, r *http.Request) {
+	})
+	mux.HandleFunc("/api/v1/quiz/", func(w http.ResponseWriter, r *http.Request) {
+		if !httpkit.Method(w, r, "GET") {
+			return
+		}
 		path := strings.TrimPrefix(r.URL.Path, "/api/v1/quiz/")
 		parts := strings.Split(path, "/")
 		if len(parts) == 1 && parts[0] != "" {
@@ -1237,19 +1238,20 @@ func router() http.Handler {
 			handleQuizSummary(w, r, parts[0])
 			return
 		}
-		http.NotFound(w, r)
-	}))
+		httpkit.Error(w, 404, "not_found", "Endpoint not found")
+	})
 
-	mux.HandleFunc("/api/v1/levels", loggingMiddleware(handleLevels))
-	mux.HandleFunc("/api/v1/stats", loggingMiddleware(handleStats))
-	mux.HandleFunc("/health", handleHealth)
-	mux.HandleFunc("/", handleDemo)
+	mux.HandleFunc("/api/v1/levels", httpkit.Allow(handleLevels, "GET"))
+	mux.HandleFunc("/api/v1/stats", httpkit.Allow(handleStats, "GET"))
+	mux.HandleFunc("/health", httpkit.Allow(handleHealth, "GET"))
+	mux.HandleFunc("/", httpkit.Allow(handleDemo, "GET"))
 
 	return mux
 }
 
 func main() {
-	rand.Seed(time.Now().UnixNano())
+	httpkit.ConfigureLogging("jlpt-quiz-api")
+
 	loadData()
 	repo, closeDB, err := configureSessionBackend(os.Getenv("JLPT_SESSION_BACKEND"), os.Getenv("JLPT_DATABASE_URL"), os.Getenv("JLPT_SESSION_SNAPSHOT"))
 	if err != nil {
@@ -1258,7 +1260,7 @@ func main() {
 	defer closeDB()
 	activeRepository = repo
 	if activeRepository != nil {
-		startExpiredSessionCleanup(activeRepository)
+		defer startExpiredSessionCleanup(activeRepository)()
 		log.Printf("JLPT session backend: postgres")
 	}
 
@@ -1274,10 +1276,25 @@ func main() {
 				log.Fatalf("cannot restore JLPT sessions: %v", err)
 			}
 		}
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		defer func() {
+			cancel()
+			<-done
+			if err := store.SaveSnapshot(snapshotPath); err != nil {
+				log.Printf("final JLPT checkpoint failed: %v", err)
+			}
+		}()
 		go func() {
+			defer close(done)
 			ticker := time.NewTicker(30 * time.Second)
 			defer ticker.Stop()
-			for range ticker.C {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case <-ticker.C:
+				}
 				if err := store.SaveSnapshot(snapshotPath); err != nil {
 					log.Printf("JLPT session checkpoint failed: %v", err)
 				}
@@ -1291,7 +1308,7 @@ func main() {
 	}
 	addr := "0.0.0.0:" + port
 	log.Printf("JLPTクイズAPI 起動中: http://localhost:%s  (vocab=%d kanji=%d grammar=%d)", port, len(allVocab), len(allKanji), len(allGrammar))
-	if err := http.ListenAndServe(addr, router()); err != nil {
+	if err := httpkit.Serve(addr, router()); err != nil {
 		log.Fatal(err)
 	}
 }

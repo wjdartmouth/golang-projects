@@ -3,6 +3,7 @@ package main
 import (
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -69,5 +70,19 @@ func TestPriceAlerts(t *testing.T) {
 				t.Errorf("alert %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestAllowedListings(t *testing.T) {
+	for _, tc := range []struct {
+		raw string
+		ok  bool
+	}{
+		{"https://item.rakuten.co.jp/example", true}, {"http://item.rakuten.co.jp/", false}, {"https://example.com/", false}, {"https://jp.mercari.com/", false},
+	} {
+		u, err := url.Parse(tc.raw)
+		if err != nil || allowedURL(u, PlatformRakuten) != tc.ok {
+			t.Errorf("wrong decision for %s", tc.raw)
+		}
 	}
 }
