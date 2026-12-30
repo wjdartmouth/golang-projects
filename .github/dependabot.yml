@@ -1,0 +1,35 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directories:
+      - /holidays-api
+      - /invoice-gen
+      - /postal-api
+      - /jlpt-quiz-api
+      - /kintai-api
+      - /price-tracker
+      - /furigana
+      - /httpkit
+    schedule:
+      interval: weekly
+    groups:
+      go-libraries:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directories:
+      - /holidays-api
+      - /invoice-gen
+      - /postal-api
+      - /jlpt-quiz-api
+      - /kintai-api
+      - /price-tracker
+      - /furigana
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      workflows:
+        patterns: ["*"]

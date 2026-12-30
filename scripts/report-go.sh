@@ -16,6 +16,15 @@ for module in "${services[@]}" httpkit; do
   go tool cover -html="$profile" -o "$out/$module.html"
   pct=$(go tool cover -func="$profile" | awk '$1 == "total:" {print $NF}')
   test -n "$pct"
+  case "$module" in
+    price-tracker) floor=70 ;;
+    jlpt-quiz-api|kintai-api|furigana) floor=75 ;;
+    *) floor=0 ;;
+  esac
+  if ! awk -v value="${pct%\%}" -v floor="$floor" 'BEGIN {exit !(value >= floor)}'; then
+    echo "$module coverage $pct falls below $floor%" >&2
+    exit 1
+  fi
   printf '| `%s` | %s |\n' "$module" "$pct" >> "$out/summary.md"
  )
 done

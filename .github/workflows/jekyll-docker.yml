@@ -18,3 +18,16 @@ jobs:
         docker run \
         -v ${{ github.workspace }}:/srv/jekyll -v ${{ github.workspace }}/_site:/srv/jekyll/_site \
         jekyll/builder:latest /bin/bash -c "chmod -R 777 /srv/jekyll && jekyll build --future"
+    - name: Check published demos and API definitions
+      run: |
+        cd _site
+        for file in index.html api/index.html assets/{mark,fuji}.svg assets/site.css \
+                    {price-tracker,kintai-api}/dashboard.html furigana/demo.html \
+                    docs/screenshots/{price-tracker,kintai-api,furigana}.png; do
+          test -s "$file" || { echo "Missing $file"; exit 1; }
+        done
+        for service in holidays-api invoice-gen postal-api jlpt-quiz-api kintai-api price-tracker furigana; do
+          test -s "docs/openapi/$service.yaml"
+          grep -Fq "api/?service=$service" index.html
+          grep -Fq "value=\"$service\"" api/index.html
+        done

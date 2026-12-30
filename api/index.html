@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API explorer · Go × Japan</title>
+  <link rel="icon" href="../assets/mark.svg">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui.css"
+        integrity="sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc" crossorigin="anonymous">
+  <style>
+    body { margin:0; font: 16px/1.5 system-ui,sans-serif; color:#122f43 }
+    header { background:#faf9f5; border-bottom:1px solid #d8dcd9 }
+    .bar { max-width:1460px; padding:20px; margin:auto }
+    a { color:#a73521; font-weight:600 }
+    h1 { font: 2.5rem Georgia,serif; margin:15px 0 }
+    form { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+    select, button { font:inherit; padding:8px 12px; border:1px solid #647c87; border-radius:6px; max-width:100% }
+    button { color:white; background:#122f43; cursor:pointer }
+    .bar p { margin:16px 0 0 }
+    .swagger-ui .info { margin:26px 0 }
+    .swagger-ui .opblock .opblock-summary { flex-wrap:wrap }
+    .swagger-ui .opblock .opblock-summary-path { overflow-wrap:anywhere; min-width:0 }
+    .swagger-ui .opblock .opblock-summary-control { min-width:0 }
+    @media(max-width:620px) {
+      .swagger-ui .opblock .opblock-summary-description { display:none }
+      .swagger-ui .opblock .opblock-summary-path { font-size:12px }
+      .swagger-ui .opblock .opblock-summary-method { min-width:54px; font-size:12px }
+      .swagger-ui .opblock-body { overflow-x:auto }
+    }
+  </style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a href="../">← Go × Japan</a>
+    <h1>API explorer</h1>
+    <form action="./">
+      <label for="service">Service</label>
+      <select id="service" name="service">
+        <option value="holidays-api">Holidays · 祝日</option>
+        <option value="invoice-gen">Invoice Generator · 請求書</option>
+        <option value="postal-api">Postal Lookup · 郵便番号</option>
+        <option value="jlpt-quiz-api">JLPT Quiz · 日本語能力試験</option>
+        <option value="kintai-api">Kintai · 勤怠管理</option>
+        <option value="price-tracker">Price Tracker · 価格追跡</option>
+        <option value="furigana">Furigana · 振り仮名</option>
+      </select>
+      <button type="submit">Open API</button>
+      <a id="download" href="../docs/openapi/holidays-api.yaml">Open YAML</a>
+    </form>
+    <p>Browse schemas and examples here. To use <strong>Try it out</strong>, <a href="../#terminal">start the services locally</a> and allow your browser to access localhost. Use demo data only.</p>
+    <noscript>Enable JavaScript to use Swagger UI or open a definition from the <a href="https://github.com/wjdartmouth/golang-projects/tree/main/docs/openapi">API directory</a>.</noscript>
+    <p id="status" role="status">Loading Swagger UI…</p>
+  </div>
+</header>
+<main id="swagger-ui"></main>
+<script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui-bundle.js"
+        integrity="sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+" crossorigin="anonymous"></script>
+<script>
+  const selector = document.getElementById("service");
+  const requested = new URLSearchParams(location.search).get("service");
+  // Restrict document loading to the fixed list of local specifications.
+  const selected = Array.from(selector.options).find(option => option.value === requested) || selector.options[0];
+  selector.value = selected.value;
+  const yaml = document.getElementById("download");
+  yaml.href = "../docs/openapi/" + selected.value + ".yaml";
+  document.title = selected.text + " · Go × Japan API explorer";
+  const message = document.getElementById("status");
+  if (window.SwaggerUIBundle) {
+    SwaggerUIBundle({
+      dom_id: "#swagger-ui",
+      url: yaml.href,
+      deepLinking: true,
+      validatorUrl: null,
+      queryConfigEnabled: false,
+      persistAuthorization: false,
+      filter: true,
+      onComplete() { message.hidden = true; }
+    });
+  } else {
+    message.textContent = "Swagger UI could not load. Use Open YAML to read the specification.";
+  }
+</script>
+</body>
+</html>

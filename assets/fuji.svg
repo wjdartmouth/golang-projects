@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 410" fill="none">
+ <title>Sunrise over Mount Fuji and a lakeside torii</title>
+ <defs>
+  <linearGradient id="sun" x2="0" y2="1">
+   <stop stop-color="#ed4930"/><stop offset="1" stop-color="#ff9361"/>
+  </linearGradient>
+  <linearGradient id="water" x2="0" y2="1">
+   <stop stop-color="#aac5cd"/><stop offset="1" stop-color="#faf9f5"/>
+  </linearGradient>
+  <linearGradient id="mist" x2="0" y2="1">
+   <stop stop-color="#577b90"/><stop offset="1" stop-color="#c2d2d7"/>
+  </linearGradient>
+  <pattern id="ripples" width="170" height="18" patternUnits="userSpaceOnUse">
+   <path d="M0 3h73m8 0h21m-72 8h95m3 0h31M0 17h16m58 0h66" stroke="#faf9f5" opacity=".86" stroke-width="2"/>
+  </pattern>
+  <path id="pine" d="M0 0l-5 10 3-1-6 9 5-1-8 10 9-1v6h4v-6l9 1-8-10 5 1-6-9 3 1z"/>
+  <g id="grove">
+   <use href="#pine" transform="translate(0 18) scale(.7)"/>
+   <use href="#pine" transform="translate(8 6) scale(1.1)"/>
+   <use href="#pine" transform="translate(20 16) scale(.8)"/>
+   <use href="#pine" transform="translate(31 1) scale(1.25)"/>
+   <use href="#pine" transform="translate(45 15) scale(.9)"/>
+   <use href="#pine" transform="translate(55 10)"/>
+   <use href="#pine" transform="translate(66 18) scale(.7)"/>
+  </g>
+  <path id="bird" d="M0 0q8-1 13 5 5-10 14-11-9 4-13 15Q7 2 0 0" fill="#17384d"/>
+ </defs>
+ <circle cx="420" cy="147" r="121" fill="url(#sun)"/>
+ <g stroke="#faf9f5" stroke-linecap="round">
+  <path d="M480 84h111m-151 8h85m-238 23h93m-72 8h40m121 57h121" stroke-width="4"/>
+  <path d="M482 75h43m-10 23h59m-262 30h60m108 57h80" stroke-width="2"/>
+ </g>
+ <path fill="#dbe3e3" d="m20 280 75-37 44-7 13-10 35-8 48 11 37 1 74 14 111-45 26-1 14-6 26 1 26-13 17-2 18-11 46 25 32 11v75z"/>
+ <path fill="url(#mist)" d="M32 272Q183 230 286 128l6-2 6-9 9 2 7-3 11 1 8-3 14 3 5 7 12 10Q452 222 605 272Z"/>
+ <path fill="#31546c" d="M39 271q146-43 247-143l12-10 7 6-23 31-37 34 18-9-72 49 22-9-26 22 79-50-19 25 68-89-8 32-38 65 15-40-38 49 5-13-59 42z"/>
+ <path fill="#faf9f5" d="M224 182q31-22 62-54l6-2 6-9 9 2 7-3 11 1 8-3 14 3 5 7 12 10q22 23 52 45l-35-18 19 22-37-29 8 17-16-17 2 9-12-18 1 11-11-19-7 31-5-23-7 8 4-24-23 39 4-19-29 33 18-33-35 34 16-24z"/>
+ <path fill="#f3f4ee" d="m355 168 27 31-14-10 26 30-23-19zm39 8 41 27-14-5 35 21-28-11zm-90-8-19 39 11-14-7 19zm-27 6-28 27 14-7z"/>
+ <g stroke="#faf9f5" stroke-linecap="round">
+  <path d="M76 207h152m-87 8h111m165 2h96m-136 8h88" stroke-width="5"/>
+  <path d="M109 199h94m182 13h73m-114 27h111m-297-9h82" stroke-width="2"/>
+ </g>
+ <path fill="#6b93a3" d="m28 263 88-22 55 9 29-3 55 6 51 15 50-7 54-21 21 3 79-24 24 7 49-17 66 6v62H28z"/>
+ <path fill="#3d687e" d="m50 264 63-5 52 6 58-4 50 10 50 4 84-20 61 6 76-25 26-2 43-18 48 1v70H50z"/>
+ <path fill="url(#water)" d="M10 282h640l-162 87-202 27-172-54z"/>
+ <path fill="#f59a72" d="m399 279 42 1-16 9 13 5-12 4 8 6-16 15 11 3-11 18-5-15-17-8 14-5-9-9 6-8-22-6z"/>
+ <path fill="url(#ripples)" d="M10 282h640l-162 87-202 27-172-54z"/>
+ <g fill="#18394e">
+  <path d="m8 284 83-23 30-17 35 10 23 12 27 2 36 12 37 4zm337 0 95-14 24 3 51-13 47-3 45-18 45-1 19 46z"/>
+  <use href="#grove" transform="translate(67 223) scale(1.1)"/>
+  <use href="#grove" transform="translate(134 236) scale(.85)"/>
+  <use href="#grove" transform="translate(183 259) scale(.49)"/>
+  <use href="#grove" transform="translate(452 253) scale(.5)"/>
+  <use href="#grove" transform="translate(498 234) scale(.78)"/>
+  <use href="#grove" transform="translate(555 208) scale(1.15)"/>
+  <use href="#grove" transform="translate(611 220) scale(.85)"/>
+  <path d="m5 285 136 5-77 3 32 4H50zm663 1-190 5 99 3-30 3h59z"/>
+ </g>
+ <g transform="translate(486 205)">
+  <path d="M14 16h10l-5 86H8zm64 0h10l6 86H83zM0 35h102v7H0zM47 19h8v18h-8z" fill="#c83824"/>
+  <path d="M-6 10q54 10 114 0l-4 9q-53 8-106 0z" fill="#ed5136"/>
+  <path d="M-13 2q63 13 127 0l-6 10q-57 11-114 0zM9 88h11v15H8zm73 0h11l1 15H83z" fill="#112f45"/>
+  <path d="M1 103h27m48 0h24" stroke="#16354c" stroke-width="4"/>
+  <path d="M9 111h19m48 0h17m-16 6h23m-92 0h9m-6 7h17m52 0h12" stroke="#cb5945" stroke-width="2.5"/>
+ </g>
+ <use href="#bird" transform="translate(127 120) rotate(10)"/>
+ <use href="#bird" transform="translate(171 92) scale(.78)"/>
+ <use href="#bird" transform="translate(193 119) scale(.56)"/>
+ <g stroke="#668d9b" stroke-width="1.4">
+  <path d="M132 316h67m-9 13h107m42 26h78m39-15h97m-365 3h34m16-42h49m62 12h35m-70 54h79m-20-4h64M98 310h25"/>
+ </g>
+</svg>
