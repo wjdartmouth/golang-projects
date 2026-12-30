@@ -10,6 +10,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
+
+	"golang.org/x/text/encoding/japanese"
 )
 
 // PostalRecord holds address data for a single postal code
@@ -55,17 +58,26 @@ func (d *PostalDB) loadFromCSV(path string) error {
 	defer d.mu.Unlock()
 
 	scanner := bufio.NewScanner(f)
+	decoder := japanese.ShiftJIS.NewDecoder()
 	count := 0
 
 	for scanner.Scan() {
-		line := scanner.Text()
+		line := strings.TrimPrefix(scanner.Text(), "\uFEFF")
+		// Japan Post publishes both UTF-8 and legacy Windows-31J (CP932) rows.
+		if !utf8.ValidString(line) {
+			line, err = decoder.String(line)
+			if err != nil {
+				return fmt.Errorf("decode postal CSV: %w", err)
+			}
+		}
 		fields := parseCSVLine(line)
 		if len(fields) < 9 {
 			continue
 		}
 
 		code := strings.TrimSpace(fields[2])
-		if len(code) != 7 {
+		municipality := strings.TrimSpace(fields[0])
+		if !validPostalCode(code) || len(municipality) < 2 {
 			continue
 		}
 
@@ -76,7 +88,7 @@ func (d *PostalDB) loadFromCSV(path string) error {
 		rec := PostalRecord{
 			PostalCode:     code,
 			PostalCodeFmt:  code[:3] + "-" + code[3:],
-			PrefCode:       fields[0],
+			PrefCode:       municipality[:2],
 			Prefecture:     fields[6],
 			PrefectureKana: fields[3],
 			City:           fields[7],

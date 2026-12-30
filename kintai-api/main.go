@@ -1117,7 +1117,10 @@ func handleLeaveApprove(w http.ResponseWriter, r *http.Request, id string) {
 		Action     string `json:"action"` // "approve" or "reject"
 		ApprovedBy string `json:"approved_by"`
 	}
-	json.NewDecoder(r.Body).Decode(&body)
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || (body.Action != "approve" && body.Action != "reject") {
+		writeError(w, http.StatusBadRequest, "invalid_action", "approve または reject を指定してください")
+		return
+	}
 
 	db.mu.Lock()
 	defer db.mu.Unlock()
@@ -1128,16 +1131,25 @@ func handleLeaveApprove(w http.ResponseWriter, r *http.Request, id string) {
 		return
 	}
 
+	if req.Status != "pending" {
+		writeError(w, http.StatusConflict, "leave_already_decided", "この申請は処理済みです")
+		return
+	}
+
 	now := time.Now()
 	if body.Action == "approve" {
+		start, startErr := parseDateParam(req.StartDate)
+		end, endErr := parseDateParam(req.EndDate)
+		if startErr != nil || endErr != nil || end.Before(start) {
+			writeError(w, http.StatusBadRequest, "invalid_dates", "休暇期間が正しくありません")
+			return
+		}
 		req.Status = "approved"
 		req.ApprovedBy = body.ApprovedBy
 		req.ApprovedAt = &now
 
 		// Update attendance records for each leave day
 		jst, _ := time.LoadLocation("Asia/Tokyo")
-		start, _ := parseDateParam(req.StartDate)
-		end, _ := parseDateParam(req.EndDate)
 		for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
 			if d.Weekday() == time.Saturday || d.Weekday() == time.Sunday {
 				continue

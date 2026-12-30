@@ -40,6 +40,7 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/net/html"
+	"golang.org/x/net/html/atom"
 )
 
 // ─────────────────────────────────────────────
@@ -420,8 +421,8 @@ func New(opts Options) *Middleware {
 func (m *Middleware) Wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rw := &responseCapture{
-			header:         make(http.Header),
-			originalWriter: w,
+			header:     make(http.Header),
+			statusCode: http.StatusOK,
 		}
 		next.ServeHTTP(rw, r)
 
@@ -491,9 +492,7 @@ func (m *Middleware) Wrap(next http.Handler) http.Handler {
 		w.Header().Set("X-Furigana-Backend", m.annotator.Name())
 		w.Header().Del("Content-Encoding") // we decompressed it
 
-		if rw.statusCode != 0 {
-			w.WriteHeader(rw.statusCode)
-		}
+		w.WriteHeader(rw.statusCode)
 		w.Write(result)
 	})
 }
@@ -580,9 +579,11 @@ func (m *Middleware) walkNode(n *html.Node, skip bool, stats *Stats) {
 		}
 	}
 
-	// Recurse into children
-	for c := n.FirstChild; c != nil; c = c.NextSibling {
+	// Replacing a text node detaches it and clears its sibling pointers.
+	for c := n.FirstChild; c != nil; {
+		next := c.NextSibling
 		m.walkNode(c, skip, stats)
+		c = next
 	}
 }
 
@@ -598,7 +599,7 @@ func (m *Middleware) annotateText(text string) (string, Stats) {
 	for _, tok := range tokens {
 		stats.Tokens++
 		if !tok.IsKanji || tok.Reading == "" {
-			sb.WriteString(tok.Surface)
+			sb.WriteString(html.EscapeString(tok.Surface))
 			if tok.IsKanji {
 				stats.Skipped++
 			}
@@ -607,7 +608,7 @@ func (m *Middleware) annotateText(text string) (string, Stats) {
 
 		// Apply level filter
 		if !m.shouldAnnotate(tok) {
-			sb.WriteString(tok.Surface)
+			sb.WriteString(html.EscapeString(tok.Surface))
 			continue
 		}
 
@@ -615,7 +616,7 @@ func (m *Middleware) annotateText(text string) (string, Stats) {
 		// that were incorrectly flagged as kanji)
 		reading := m.convertReading(tok.Reading)
 		if reading == tok.Surface {
-			sb.WriteString(tok.Surface)
+			sb.WriteString(html.EscapeString(tok.Surface))
 			continue
 		}
 
@@ -696,7 +697,7 @@ func (m *Middleware) replaceTextNode(n *html.Node, annotatedHTML string) {
 	// We need a container element for html.ParseFragment
 	container := &html.Node{
 		Type: html.ElementNode,
-		Data: "span",
+		Data: "span", DataAtom: atom.Span,
 	}
 	frags, err := html.ParseFragment(strings.NewReader(annotatedHTML), container)
 	if err != nil {
@@ -757,15 +758,21 @@ func (m *Middleware) injectCSS(doc *html.Node) {
 // ─────────────────────────────────────────────
 
 type responseCapture struct {
-	originalWriter http.ResponseWriter
-	header         http.Header
-	body           []byte
-	statusCode     int
+	wroteHeader bool
+	header      http.Header
+	body        []byte
+	statusCode  int
 }
 
-func (r *responseCapture) Header() http.Header  { return r.header }
-func (r *responseCapture) WriteHeader(code int) { r.statusCode = code }
+func (r *responseCapture) Header() http.Header { return r.header }
+func (r *responseCapture) WriteHeader(code int) {
+	if !r.wroteHeader {
+		r.statusCode = code
+		r.wroteHeader = true
+	}
+}
 func (r *responseCapture) Write(b []byte) (int, error) {
+	r.wroteHeader = true
 	r.body = append(r.body, b...)
 	return len(b), nil
 }

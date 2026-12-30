@@ -21,7 +21,7 @@ func TestComputeInvoice(t *testing.T) {
 			{Description: "service", Quantity: 1, UnitPrice: 1000, TaxRate: TaxRateStandard},
 			{Description: "food", Quantity: 1, UnitPrice: 500, TaxRate: TaxRateReduced, IsReduced: true},
 		}, 1500, 140, 1640},
-		{"current per-item rounding", []InvoiceItem{{Description: "fractional tax", Quantity: 1, UnitPrice: 105, TaxRate: TaxRateStandard}}, 105, 10, 115},
+		{"single line fractional tax", []InvoiceItem{{Description: "fractional tax", Quantity: 1, UnitPrice: 105, TaxRate: TaxRateStandard}}, 105, 10, 115},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -96,5 +96,32 @@ func TestInvoiceHTMLResponse(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "請求書") {
 		t.Error("HTML missing invoice heading")
+	}
+}
+
+func TestInvoiceTaxRoundingPerRate(t *testing.T) {
+	// Two 5-yen items yield one yen at 10%. The 8% lines cross a
+	// separate rounding boundary even when the rates are interleaved.
+	standard := InvoiceItem{Quantity: 1, UnitPrice: 5}
+	reduced := InvoiceItem{Quantity: 1, UnitPrice: 7, TaxRate: TaxRateReduced, IsReduced: true}
+	got := computeInvoice(InvoiceRequest{Items: []InvoiceItem{standard, reduced, standard, reduced}})
+	if got.SubtotalExTax != 24 || got.TotalTax != 2 || got.TotalAmount != 26 || len(got.TaxBreakdown) != 2 {
+		t.Fatalf("subtotal=%d tax=%d total=%d groups=%+v", got.SubtotalExTax, got.TotalTax, got.TotalAmount, got.TaxBreakdown)
+	}
+	for _, g := range got.TaxBreakdown {
+		var tax, total int64
+		for _, item := range got.Items {
+			if item.TaxRate == g.TaxRate {
+				tax += item.TaxAmount
+				total += item.TotalAmount
+			}
+		}
+		if g.TaxAmount != 1 || tax != g.TaxAmount || total != g.SubtotalIncTax {
+			t.Errorf("line totals (%d tax, %d gross) disagree with %+v", tax, total, g)
+		}
+	}
+	split := computeInvoice(InvoiceRequest{Items: []InvoiceItem{standard, reduced}})
+	if split.TotalTax != 0 {
+		t.Errorf("fractional tax from separate rates combined to %d", split.TotalTax)
 	}
 }

@@ -113,6 +113,8 @@ open dashboard.html
 }
 ```
 
+`action` には `approve` または `reject` を指定します。処理済みの申請には HTTP 409 を返し、有給残高は変更しません。
+
 ### レポート
 
 | Method | Path | 説明 |

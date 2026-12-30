@@ -718,14 +718,27 @@ func (s *Scraper) ScrapeProduct(listing ProductListing) (*PricePoint, error) {
 // Alert Engine
 // ─────────────────────────────────────────────
 
-// checkAlerts evaluates whether a new price point triggers any alerts
-func checkAlerts(product *TrackedProduct, pp *PricePoint) *PriceAlert {
-	key := histKey(product.ID, pp.Platform)
+// recordPriceLocked compares against prior observations and publishes the
+// price and any alert together. The caller holds the store's write lock.
+func (s *PriceStore) recordPriceLocked(product *TrackedProduct, listing ProductListing, pp *PricePoint) *PriceAlert {
+	pp.ID = fmt.Sprintf("pp-%d", time.Now().UnixNano())
+	pp.ProductID = product.ID
+	key := histKey(product.ID, listing.Platform)
+	history := s.history[key]
+	alert := checkAlerts(product, pp, history)
+	if alert != nil {
+		alert.URL = listing.URL
+		s.alerts = append(s.alerts, alert)
+	}
+	history = append(history, *pp)
+	if len(history) > 500 {
+		history = history[len(history)-500:]
+	}
+	s.history[key] = history
+	return alert
+}
 
-	store.mu.RLock()
-	history := store.history[key]
-	store.mu.RUnlock()
-
+func checkAlerts(product *TrackedProduct, pp *PricePoint, history []PricePoint) *PriceAlert {
 	if len(history) == 0 {
 		return nil // No history to compare against
 	}
@@ -825,7 +838,10 @@ func buildSummary(productID string, platform Platform) PriceSummary {
 	store.mu.RLock()
 	history := store.history[key]
 	store.mu.RUnlock()
+	return summarizeHistory(productID, platform, history)
+}
 
+func summarizeHistory(productID string, platform Platform, history []PricePoint) PriceSummary {
 	summary := PriceSummary{
 		ProductID:    productID,
 		Platform:     platform,
@@ -1016,16 +1032,7 @@ func (sc *Scheduler) runChecks() {
 
 			stat.Success++
 
-			// Set IDs
-			pp.ID = fmt.Sprintf("pp-%d", time.Now().UnixNano())
-			pp.ProductID = product.ID
-
-			// Append to history (keep last 90 days / 500 points)
-			key := histKey(product.ID, listing.Platform)
-			store.history[key] = append(store.history[key], *pp)
-			if len(store.history[key]) > 500 {
-				store.history[key] = store.history[key][len(store.history[key])-500:]
-			}
+			alert := store.recordPriceLocked(product, listing, pp)
 
 			// Update listing
 			for i := range product.Listings {
@@ -1039,12 +1046,7 @@ func (sc *Scheduler) runChecks() {
 
 			store.mu.Unlock()
 
-			// Check alerts (outside lock)
-			if alert := checkAlerts(product, pp); alert != nil {
-				alert.URL = listing.URL
-				store.mu.Lock()
-				store.alerts = append(store.alerts, alert)
-				store.mu.Unlock()
+			if alert != nil {
 				log.Printf("🔔 アラート: %s — %s", product.Name, alert.Message)
 			}
 
@@ -1266,9 +1268,11 @@ func handleProducts(w http.ResponseWriter, r *http.Request) {
 	}
 
 	store.mu.RLock()
-	var list []*TrackedProduct
+	var list []TrackedProduct
 	for _, p := range store.products {
-		list = append(list, p)
+		snapshot := *p
+		snapshot.Listings = append([]ProductListing(nil), p.Listings...)
+		list = append(list, snapshot)
 	}
 	store.mu.RUnlock()
 
@@ -1293,7 +1297,9 @@ func handleCreateProduct(w http.ResponseWriter, r *http.Request) {
 	p.IsActive = true
 	p.CreatedAt = time.Now()
 	p.UpdatedAt = time.Now()
-	store.products[p.ID] = &p
+	stored := p
+	stored.Listings = append([]ProductListing(nil), p.Listings...)
+	store.products[p.ID] = &stored
 	store.mu.Unlock()
 
 	writeJSON(w, 201, p)
@@ -1399,13 +1405,13 @@ func handleCompare(w http.ResponseWriter, r *http.Request, productID string) {
 		if !listing.IsActive {
 			continue
 		}
-		s := buildSummary(productID, listing.Platform)
+		history := store.history[histKey(productID, listing.Platform)]
+		s := summarizeHistory(productID, listing.Platform, history)
 		meta := platformMeta[listing.Platform]
 
 		latest := PricePoint{}
-		key := histKey(productID, listing.Platform)
-		if h := store.history[key]; len(h) > 0 {
-			latest = h[len(h)-1]
+		if len(history) > 0 {
+			latest = history[len(history)-1]
 		}
 
 		comparisons = append(comparisons, PlatformComparison{
@@ -1446,26 +1452,21 @@ func handleAlerts(w http.ResponseWriter, r *http.Request) {
 	unreadOnly := r.URL.Query().Get("unread") == "true"
 
 	store.mu.RLock()
-	var alerts []*PriceAlert
-	for _, a := range store.alerts {
-		if unreadOnly && a.IsRead {
-			continue
-		}
-		alerts = append(alerts, a)
-	}
-	store.mu.RUnlock()
-
-	// Sort newest first
-	sort.Slice(alerts, func(i, j int) bool {
-		return alerts[i].CreatedAt.After(alerts[j].CreatedAt)
-	})
-
+	var alerts []PriceAlert
 	unread := 0
 	for _, a := range store.alerts {
 		if !a.IsRead {
 			unread++
+		} else if unreadOnly {
+			continue
 		}
+		alerts = append(alerts, *a)
 	}
+	store.mu.RUnlock()
+
+	sort.Slice(alerts, func(i, j int) bool {
+		return alerts[i].CreatedAt.After(alerts[j].CreatedAt)
+	})
 
 	writeJSON(w, 200, map[string]interface{}{
 		"count":  len(alerts),
@@ -1533,6 +1534,10 @@ func handleStats(w http.ResponseWriter, r *http.Request) {
 func handleManualScrape(w http.ResponseWriter, r *http.Request, productID string, sc *Scheduler) {
 	store.mu.RLock()
 	product, ok := store.products[productID]
+	var listings []ProductListing
+	if ok {
+		listings = append(listings, product.Listings...)
+	}
 	store.mu.RUnlock()
 
 	if !ok {
@@ -1542,7 +1547,7 @@ func handleManualScrape(w http.ResponseWriter, r *http.Request, productID string
 
 	// Run in background
 	go func() {
-		for _, listing := range product.Listings {
+		for _, listing := range listings {
 			if !listing.IsActive {
 				continue
 			}
@@ -1551,12 +1556,8 @@ func handleManualScrape(w http.ResponseWriter, r *http.Request, productID string
 				log.Printf("手動スクレイプエラー [%s]: %v", listing.Platform, err)
 				continue
 			}
-			pp.ID = fmt.Sprintf("pp-%d", time.Now().UnixNano())
-			pp.ProductID = product.ID
-
 			store.mu.Lock()
-			key := histKey(product.ID, listing.Platform)
-			store.history[key] = append(store.history[key], *pp)
+			store.recordPriceLocked(product, listing, pp)
 			store.mu.Unlock()
 
 			log.Printf("手動スクレイプ完了 [%s] %s: ¥%s", listing.Platform, product.Name, formatPrice(pp.Price))

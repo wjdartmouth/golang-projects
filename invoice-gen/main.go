@@ -149,49 +149,42 @@ func computeInvoice(req InvoiceRequest) InvoiceResult {
 		}
 	}
 
-	// Tax groups map: rate -> TaxGroup
-	taxGroups := map[float64]*TaxGroup{}
-
+	// Allocate the change in each rate's cumulative tax to the current line.
+	// This preserves whole-yen line totals and rounds each rate subtotal once.
+	groupIndex := make(map[float64]int)
 	for _, item := range req.Items {
+		if item.TaxRate == 0 {
+			item.TaxRate = TaxRateStandard
+		}
 		rate := item.TaxRate
-		if rate == 0 {
-			rate = TaxRateStandard
+		idx, ok := groupIndex[rate]
+		if !ok {
+			idx = len(result.TaxBreakdown)
+			groupIndex[rate] = idx
+			result.TaxBreakdown = append(result.TaxBreakdown, TaxGroup{
+				TaxRate: rate, TaxRateLabel: fmt.Sprintf("%.0f%%", rate*100),
+			})
 		}
+		g := &result.TaxBreakdown[idx]
+		amount := int64(item.Quantity * item.UnitPrice)
+		previousTax := g.TaxAmount
+		g.SubtotalExTax += amount
+		g.TaxAmount = int64(math.Floor(float64(g.SubtotalExTax) * rate))
+		g.SubtotalIncTax = g.SubtotalExTax + g.TaxAmount
 
-		amount := item.Quantity * item.UnitPrice
-		taxAmount := math.Floor(amount * rate) // 切り捨て (floor)
-		totalAmount := amount + taxAmount
-
-		ci := ComputedItem{
-			InvoiceItem: item,
-			Amount:      int64(amount),
-			TaxAmount:   int64(taxAmount),
-			TotalAmount: int64(totalAmount),
-		}
+		tax := g.TaxAmount - previousTax
+		ci := ComputedItem{InvoiceItem: item, Amount: amount, TaxAmount: tax, TotalAmount: amount + tax}
 		if item.IsReduced {
 			ci.TaxLabel = "※"
+			g.IsReduced = true
 		}
 		result.Items = append(result.Items, ci)
-
-		if _, ok := taxGroups[rate]; !ok {
-			label := fmt.Sprintf("%.0f%%", rate*100)
-			taxGroups[rate] = &TaxGroup{
-				TaxRate:      rate,
-				TaxRateLabel: label,
-				IsReduced:    item.IsReduced,
-			}
-		}
-		taxGroups[rate].SubtotalExTax += int64(amount)
-		taxGroups[rate].TaxAmount += int64(taxAmount)
-		taxGroups[rate].SubtotalIncTax += int64(totalAmount)
-
-		result.SubtotalExTax += int64(amount)
-		result.TotalTax += int64(taxAmount)
-		result.TotalAmount += int64(totalAmount)
 	}
 
-	for _, g := range taxGroups {
-		result.TaxBreakdown = append(result.TaxBreakdown, *g)
+	for _, g := range result.TaxBreakdown {
+		result.SubtotalExTax += g.SubtotalExTax
+		result.TotalTax += g.TaxAmount
+		result.TotalAmount += g.SubtotalIncTax
 	}
 
 	result.HTML = renderHTML(result, req)

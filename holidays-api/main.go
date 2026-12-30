@@ -15,7 +15,7 @@ type Holiday struct {
 	Date        string `json:"date"`
 	Name        string `json:"name"`
 	NameEn      string `json:"name_en"`
-	Type        string `json:"type"` // "national", "substitute", "observed"
+	Type        string `json:"type"` // "national", "substitute", "citizen"
 	Description string `json:"description,omitempty"`
 }
 
@@ -126,8 +126,25 @@ func japaneseHolidays(year int) []Holiday {
 		Description: "祖先をうやまい、なくなった人々をしのぶ",
 	})
 
-	// Add substitute holidays (振替休日) - if holiday falls on Sunday, next Monday is off
+	// Only national holidays can qualify the intervening day under Article 3(3).
 	substitutes := calcSubstituteHolidays(holidays, year)
+	if year >= 1986 {
+		national := make(map[string]bool, len(holidays))
+		for _, h := range holidays {
+			national[h.Date] = true
+		}
+		for _, h := range holidays {
+			d, _ := time.Parse(time.DateOnly, h.Date)
+			middle := d.AddDate(0, 0, 1)
+			date := middle.Format(time.DateOnly)
+			if national[date] || !national[d.AddDate(0, 0, 2).Format(time.DateOnly)] {
+				continue
+			}
+			if !hasHoliday(substitutes, date) {
+				holidays = append(holidays, Holiday{Date: date, Name: "国民の休日", NameEn: "Citizen's Holiday", Type: "citizen"})
+			}
+		}
+	}
 	holidays = append(holidays, substitutes...)
 
 	// Sort by date
@@ -218,13 +235,16 @@ func isBusinessDay(t time.Time, holidays []Holiday) bool {
 	if t.Weekday() == time.Saturday || t.Weekday() == time.Sunday {
 		return false
 	}
-	dateStr := t.Format("2006-01-02")
+	return !hasHoliday(holidays, t.Format(time.DateOnly))
+}
+
+func hasHoliday(holidays []Holiday, date string) bool {
 	for _, h := range holidays {
-		if h.Date == dateStr {
-			return false
+		if h.Date == date {
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 func writeJSON(w http.ResponseWriter, status int, v interface{}) {
@@ -313,13 +333,15 @@ func handleNextBusinessDay(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	holidays := japaneseHolidays(t.Year())
 	next := t.AddDate(0, 0, 1)
+	year := next.Year()
+	holidays := japaneseHolidays(year)
 	for !isBusinessDay(next, holidays) {
-		if next.Year() != t.Year() {
-			holidays = append(holidays, japaneseHolidays(next.Year())...)
-		}
 		next = next.AddDate(0, 0, 1)
+		if next.Year() != year {
+			year = next.Year()
+			holidays = japaneseHolidays(year)
+		}
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{

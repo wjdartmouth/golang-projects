@@ -48,6 +48,7 @@ func TestJapaneseHolidays2026(t *testing.T) {
 		{"2026-05-06", "Substitute Holiday", "substitute"},
 		{"2026-07-20", "Marine Day", "national"},
 		{"2026-09-21", "Respect for the Aged Day", "national"},
+		{"2026-09-22", "Citizen's Holiday", "citizen"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.date, func(t *testing.T) {
@@ -73,6 +74,7 @@ func TestIsBusinessDay(t *testing.T) {
 		{"2026-01-03", false},
 		{"2026-05-06", false},
 		{"2026-05-07", true},
+		{"2026-09-22", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.date, func(t *testing.T) {
@@ -100,6 +102,8 @@ func TestHolidaysHTTP(t *testing.T) {
 		{"known holiday", "/api/v1/check?date=2026-01-01", handleCheck, 200, "\"is_holiday\":true"},
 		{"invalid date", "/api/v1/check?date=not-a-date", handleCheck, 400, "invalid_date"},
 		{"next business day", "/api/v1/next-business-day?from=2026-01-01", handleNextBusinessDay, 200, "2026-01-02"},
+		{"new year", "/api/v1/next-business-day?from=2025-12-31", handleNextBusinessDay, 200, "2026-01-02"},
+		{"silver week", "/api/v1/next-business-day?from=2026-09-18", handleNextBusinessDay, 200, "2026-09-24"},
 		{"invalid next business day", "/api/v1/next-business-day?from=nope", handleNextBusinessDay, 400, "invalid_date"},
 		{"health", "/health", handleHealth, 200, "\"status\":\"ok\""},
 	}
