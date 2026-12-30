@@ -43,3 +43,6 @@ jlpt-quiz-api/jlpt-quiz-api
 kintai-api/kintai-api
 price-tracker/price-tracker
 furigana/furigana
+
+# Local HTML coverage reports and benchmark runs
+/reports/

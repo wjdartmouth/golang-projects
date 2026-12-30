@@ -1,0 +1,564 @@
+openapi: 3.0.3
+info:
+  title: Marketplace price tracker
+  version: 1.0.0
+  description: Products, alerts and market observations are held in memory. The scheduler is off unless AUTO_SCRAPE=true.
+    Prices are in yen.
+servers:
+- url: http://localhost:8085
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Check service health
+      responses:
+        '200':
+          description: Check service health
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  service:
+                    type: string
+                required:
+                - status
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/products:
+    get:
+      operationId: listProducts
+      summary: List tracked products
+      responses:
+        '200':
+          description: List tracked products
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                  products:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TrackedProduct'
+                    nullable: true
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createProduct
+      summary: Track a product
+      description: Use one listing per platform. Accepted HTTPS hosts are item.rakuten.co.jp, shopping.yahoo.co.jp,
+        www.amazon.co.jp and jp.mercari.com. Set is_active to enable checks.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                name_ja:
+                  type: string
+                category:
+                  type: string
+                image_url:
+                  type: string
+                tags:
+                  type: array
+                  items:
+                    type: string
+                alert_pct:
+                  type: number
+                  minimum: 0
+                  maximum: 100
+                target_price:
+                  type: integer
+                  minimum: 0
+                listings:
+                  type: array
+                  maxItems: 4
+                  items:
+                    type: object
+                    properties:
+                      platform:
+                        type: string
+                        enum:
+                        - rakuten
+                        - yahoo
+                        - amazon_jp
+                        - mercari
+                      url:
+                        type: string
+                        format: uri
+                      is_active:
+                        type: boolean
+                      shop_name:
+                        type: string
+                      sku:
+                        type: string
+                    additionalProperties: false
+                    required:
+                    - platform
+                    - url
+              additionalProperties: false
+              required:
+              - name
+            example:
+              name: Headphones
+              target_price: 30000
+              listings:
+              - platform: rakuten
+                url: https://item.rakuten.co.jp/example/item/
+                is_active: true
+      responses:
+        '201':
+          description: Track a product
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackedProduct'
+        '400':
+          $ref: '#/components/responses/400'
+        '413':
+          $ref: '#/components/responses/413'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/products/{id}/history:
+    get:
+      operationId: priceHistory
+      summary: Get recent observations and price summaries
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: platform
+        in: query
+        schema:
+          type: string
+          enum:
+          - rakuten
+          - yahoo
+          - amazon_jp
+          - mercari
+      - name: days
+        in: query
+        schema:
+          type: integer
+          default: 30
+          minimum: 1
+      responses:
+        '200':
+          description: Get recent observations and price summaries
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  product_id:
+                    type: string
+                  days:
+                    type: integer
+                  summaries:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PriceSummary'
+                    nullable: true
+        '404':
+          $ref: '#/components/responses/404'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/products/{id}/compare:
+    get:
+      operationId: comparePrices
+      summary: Compare the latest marketplace prices
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: Compare the latest marketplace prices
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  product_id:
+                    type: string
+                  product_name:
+                    type: string
+                  comparisons:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PlatformComparison'
+                    nullable: true
+                  best_price:
+                    type: object
+                    properties:
+                      platform:
+                        type: string
+                      platform_name:
+                        type: string
+                      current_price:
+                        type: integer
+                      all_time_low:
+                        type: integer
+                      all_time_high:
+                        type: integer
+                      trend_dir:
+                        type: string
+                      points:
+                        type: integer
+                      url:
+                        type: string
+                      is_available:
+                        type: boolean
+                      last_checked:
+                        type: string
+                        format: date-time
+                    nullable: true
+        '404':
+          $ref: '#/components/responses/404'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/products/{id}/scrape:
+    post:
+      operationId: scrapeProduct
+      summary: Start a background price check
+      description: Makes external requests to active listings. A 202 response confirms dispatch only.
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '202':
+          description: Start a background price check
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  product_id:
+                    type: string
+        '404':
+          $ref: '#/components/responses/404'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/alerts:
+    get:
+      operationId: listAlerts
+      summary: List price and availability alerts
+      parameters:
+      - name: unread
+        in: query
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: List price and availability alerts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                  unread:
+                    type: integer
+                  alerts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PriceAlert'
+                    nullable: true
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/alerts/{id}/read:
+    post:
+      operationId: readAlert
+      summary: Mark an alert as read
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: Mark an alert as read
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceAlert'
+        '404':
+          $ref: '#/components/responses/404'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/stats:
+    get:
+      operationId: trackerStats
+      summary: Read product counts and scraping statistics
+      responses:
+        '200':
+          description: Read product counts and scraping statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_products:
+                    type: integer
+                  total_listings:
+                    type: integer
+                  total_price_points:
+                    type: integer
+                  total_alerts:
+                    type: integer
+                  unread_alerts:
+                    type: integer
+                  platforms:
+                    type: object
+                    additionalProperties:
+                      $ref: '#/components/schemas/ScrapeStat'
+                  supported_platforms:
+                    type: array
+                    items:
+                      type: string
+                    nullable: true
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+      - error
+      - message
+    TrackedProduct:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        name_ja:
+          type: string
+        category:
+          type: string
+        image_url:
+          type: string
+        target_price:
+          type: integer
+        alert_pct:
+          type: number
+        tags:
+          type: array
+          items:
+            type: string
+          nullable: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        listings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductListing'
+          nullable: true
+    ProductListing:
+      type: object
+      properties:
+        product_id:
+          type: string
+        platform:
+          type: string
+        url:
+          type: string
+        shop_name:
+          type: string
+        sku:
+          type: string
+        is_active:
+          type: boolean
+        last_checked:
+          type: string
+          format: date-time
+        last_error:
+          type: string
+        check_count:
+          type: integer
+    PriceSummary:
+      type: object
+      properties:
+        product_id:
+          type: string
+        platform:
+          type: string
+        current_price:
+          type: integer
+        all_time_high:
+          type: integer
+        all_time_low:
+          type: integer
+        avg_price:
+          type: integer
+        price_history:
+          type: array
+          items:
+            $ref: '#/components/schemas/PricePoint'
+          nullable: true
+        change_24h:
+          type: integer
+        change_pct_24h:
+          type: number
+        change_7d:
+          type: integer
+        change_pct_7d:
+          type: number
+        trend_dir:
+          type: string
+        data_points:
+          type: integer
+    PricePoint:
+      type: object
+      properties:
+        id:
+          type: string
+        product_id:
+          type: string
+        platform:
+          type: string
+        price:
+          type: integer
+        price_tax_ex:
+          type: integer
+        points:
+          type: integer
+        is_available:
+          type: boolean
+        is_sale:
+          type: boolean
+        shipping:
+          type: integer
+        seller:
+          type: string
+        condition:
+          type: string
+        stock:
+          type: string
+        captured_at:
+          type: string
+          format: date-time
+    PriceAlert:
+      type: object
+      properties:
+        id:
+          type: string
+        product_id:
+          type: string
+        product_name:
+          type: string
+        platform:
+          type: string
+        alert_type:
+          type: string
+        message:
+          type: string
+        old_price:
+          type: integer
+        new_price:
+          type: integer
+        drop_pct:
+          type: number
+        url:
+          type: string
+        is_read:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+    ScrapeStat:
+      type: object
+      properties:
+        platform:
+          type: string
+        success:
+          type: integer
+        errors:
+          type: integer
+        last_run:
+          type: string
+          format: date-time
+        avg_duration_ms:
+          type: integer
+    PlatformComparison:
+      type: object
+      properties:
+        platform:
+          type: string
+        platform_name:
+          type: string
+        current_price:
+          type: integer
+        all_time_low:
+          type: integer
+        all_time_high:
+          type: integer
+        trend_dir:
+          type: string
+        points:
+          type: integer
+        url:
+          type: string
+        is_available:
+          type: boolean
+        last_checked:
+          type: string
+          format: date-time
+  responses:
+    Error:
+      description: Request rejected or service unavailable. See the machine-readable error code.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '400':
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '413':
+      description: Request exceeds 2 MiB
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '404':
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

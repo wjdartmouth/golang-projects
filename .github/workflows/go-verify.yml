@@ -33,6 +33,27 @@ jobs:
         env:
           VERIFY_RACE: '1'
         run: bash scripts/verify-go.sh
+      - name: Generate coverage and benchmark reports
+        run: |
+          bash scripts/report-go.sh
+          cat reports/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: go-reports
+          path: reports/
+          if-no-files-found: error
+
+  openapi:
+    name: Validate OpenAPI documents
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install openapi-spec-validator==0.7.2
+      - run: python -m openapi_spec_validator docs/openapi/*.yaml
 
   kintai-postgres:
     runs-on: ubuntu-latest

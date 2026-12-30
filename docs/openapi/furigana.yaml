@@ -1,0 +1,245 @@
+openapi: 3.0.3
+info:
+  title: Furigana annotation
+  version: 1.0.0
+  description: Annotate Japanese text or HTML with the built-in reading dictionary. JSON input selects JSON output.
+    A raw HTML body returns HTML.
+servers:
+- url: http://localhost:8086
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Check service health
+      responses:
+        '200':
+          description: Check service health
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  service:
+                    type: string
+                required:
+                - status
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/annotate:
+    post:
+      operationId: annotate
+      summary: Add readings to text or HTML
+      description: Use nonempty text or html. Text takes precedence. Mode controls ruby rendering.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                text:
+                  type: string
+                html:
+                  type: string
+                mode:
+                  type: string
+                  enum:
+                  - hiragana
+                  - katakana
+                  - romaji
+              additionalProperties: false
+              anyOf:
+              - required:
+                - text
+              - required:
+                - html
+            example:
+              html: <p>日本語</p>
+              mode: hiragana
+          text/html:
+            schema:
+              type: string
+            example: <p>日本語</p>
+      responses:
+        '200':
+          description: Add readings to text or HTML
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: object
+                  properties:
+                    input:
+                      type: string
+                    tokens:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/TokenResponse'
+                      nullable: true
+                    backend:
+                      type: string
+                  required:
+                  - input
+                - type: object
+                  properties:
+                    html:
+                      type: string
+                    injected:
+                      type: integer
+                    skipped:
+                      type: integer
+                    tokens:
+                      type: integer
+                    backend:
+                      type: string
+                  required:
+                  - html
+            text/html:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/400'
+        '413':
+          $ref: '#/components/responses/413'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/lookup:
+    get:
+      operationId: lookupReading
+      summary: Look up a word or inspect its characters
+      parameters:
+      - name: word
+        in: query
+        schema:
+          type: string
+        example: 日本
+        required: true
+      responses:
+        '200':
+          description: Look up a word or inspect its characters
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  word:
+                    type: string
+                  found:
+                    type: boolean
+                  characters:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kanji:
+                          type: string
+                        reading:
+                          type: string
+                          nullable: true
+                        romaji:
+                          type: string
+                        jlpt_level:
+                          type: integer
+                    nullable: true
+                  reading:
+                    type: string
+                  katakana:
+                    type: string
+                  romaji:
+                    type: string
+                  jlpt_level:
+                    type: integer
+                  pos:
+                    type: string
+                  ruby_html:
+                    type: string
+        '400':
+          $ref: '#/components/responses/400'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/stats:
+    get:
+      operationId: dictionaryStats
+      summary: Inspect dictionary and middleware options
+      responses:
+        '200':
+          description: Inspect dictionary and middleware options
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  backend:
+                    type: string
+                  mode:
+                    type: string
+                  level:
+                    type: string
+                  dict_size:
+                    type: integer
+                  skip_tags:
+                    type: array
+                    items:
+                      type: string
+                    nullable: true
+                  skip_class:
+                    type: array
+                    items:
+                      type: string
+                    nullable: true
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+      - error
+      - message
+    TokenResponse:
+      type: object
+      properties:
+        surface:
+          type: string
+        reading:
+          type: string
+        romaji:
+          type: string
+        is_kanji:
+          type: boolean
+        pos:
+          type: string
+  responses:
+    Error:
+      description: Request rejected or service unavailable. See the machine-readable error code.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '400':
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '413':
+      description: Request exceeds 2 MiB
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '503':
+      description: Storage unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

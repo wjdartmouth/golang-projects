@@ -1,0 +1,171 @@
+openapi: 3.0.3
+info:
+  title: Japanese holidays
+  version: 1.0.0
+  description: Japanese national, substitute and intervening holidays. Dates use YYYY-MM-DD. Historical rules
+    and one-off exceptions are approximate.
+servers:
+- url: http://localhost:8080
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Check service health
+      responses:
+        '200':
+          description: Check service health
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  service:
+                    type: string
+                required:
+                - status
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/holidays:
+    get:
+      operationId: listHolidays
+      summary: List holidays in calendar order
+      parameters:
+      - name: year
+        in: query
+        schema:
+          type: integer
+          minimum: 1948
+          maximum: 2100
+        example: 2026
+      responses:
+        '200':
+          description: List holidays in calendar order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HolidayResponse'
+        '400':
+          $ref: '#/components/responses/400'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/check:
+    get:
+      operationId: checkDate
+      summary: Check holiday and business-day status
+      parameters:
+      - name: date
+        in: query
+        schema:
+          type: string
+          format: date
+        example: '2026-09-22'
+      responses:
+        '200':
+          description: Check holiday and business-day status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  date:
+                    type: string
+                    format: date
+                  weekday:
+                    type: string
+                  weekday_ja:
+                    type: string
+                  is_holiday:
+                    type: boolean
+                  is_business_day:
+                    type: boolean
+                  holiday:
+                    $ref: '#/components/schemas/Holiday'
+        '400':
+          $ref: '#/components/responses/400'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/next-business-day:
+    get:
+      operationId: nextBusinessDay
+      summary: Find the first working day strictly after a date
+      parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          format: date
+        example: '2025-12-31'
+      responses:
+        '200':
+          description: Find the first working day strictly after a date
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  weekday:
+                    type: string
+                  weekday_ja:
+                    type: string
+                  next_business_day:
+                    type: string
+                    format: date
+                  from:
+                    type: string
+                    format: date
+        '400':
+          $ref: '#/components/responses/400'
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+      - error
+      - message
+    Holiday:
+      type: object
+      properties:
+        date:
+          type: string
+        name:
+          type: string
+        name_en:
+          type: string
+        type:
+          type: string
+        description:
+          type: string
+    HolidayResponse:
+      type: object
+      properties:
+        year:
+          type: integer
+        count:
+          type: integer
+        holidays:
+          type: array
+          items:
+            $ref: '#/components/schemas/Holiday'
+          nullable: true
+  responses:
+    Error:
+      description: Request rejected or service unavailable. See the machine-readable error code.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '400':
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

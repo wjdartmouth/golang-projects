@@ -1,0 +1,1124 @@
+openapi: 3.0.3
+info:
+  title: Kintai attendance
+  version: 1.0.0
+  description: Bearer authentication is required outside local demo mode. Employee tokens are scoped to their
+    own records. Managers can read and correct records across the organization. Admins also manage profiles. Times
+    use Japan Standard Time.
+servers:
+- url: http://localhost:8084
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Check service health
+      responses:
+        '200':
+          description: Check service health
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  service:
+                    type: string
+                required:
+                - status
+        default:
+          $ref: '#/components/responses/Error'
+      security: []
+  /api/v1/employees:
+    get:
+      operationId: listEmployees
+      summary: List active employees
+      description: Minimum role — manager.
+      parameters:
+      - name: department
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: List active employees
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                  employees:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Employee'
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createEmployee
+      summary: Create an employee
+      description: Minimum role — admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                name_kana:
+                  type: string
+                email:
+                  type: string
+                department:
+                  type: string
+                position:
+                  type: string
+                hourly_wage:
+                  type: number
+                  minimum: 0
+                hire_date:
+                  type: string
+                  format: date-time
+                work_pattern:
+                  type: string
+              additionalProperties: false
+              required:
+              - name
+            example:
+              name: 田中 太郎
+              hourly_wage: 2000
+      responses:
+        '201':
+          description: Create an employee
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '413':
+          $ref: '#/components/responses/413'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/employees/{employee}:
+    get:
+      operationId: getEmployee
+      summary: Read an employee profile
+      description: Minimum role — employee.
+      parameters:
+      - name: employee
+        in: path
+        schema:
+          type: string
+        required: true
+      responses:
+        '200':
+          description: Read an employee profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+    put:
+      operationId: putEmployee
+      summary: Update employee fields
+      description: Minimum role — admin.
+      parameters:
+      - name: employee
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                position:
+                  type: string
+                department:
+                  type: string
+                hourly_wage:
+                  type: number
+                  minimum: 0
+              additionalProperties: false
+      responses:
+        '200':
+          description: Update employee fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '413':
+          $ref: '#/components/responses/413'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: patchEmployee
+      summary: Update employee fields
+      description: Minimum role — admin.
+      parameters:
+      - name: employee
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                position:
+                  type: string
+                department:
+                  type: string
+                hourly_wage:
+                  type: number
+                  minimum: 0
+              additionalProperties: false
+      responses:
+        '200':
+          description: Update employee fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '413':
+          $ref: '#/components/responses/413'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/attendance/{employee}/{date}:
+    put:
+      operationId: putAttendance
+      summary: Correct attendance for one day
+      description: Minimum role — manager.
+      parameters:
+      - name: employee
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: date
+        in: path
+        schema:
+          type: string
+          format: date
+        required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                clock_in:
+                  type: string
+                  example: 09:00
+                clock_out:
+                  type: string
+                  example: '18:00'
+                break_minutes:
+                  type: integer
+                  minimum: 0
+                  maximum: 1439
+                status:
+                  type: string
+                  enum:
+                  - 出勤
+                  - 欠勤
+                  - 有給休暇
+                  - 半休
+                  - 休日
+                  - 在宅勤務
+                  - 残業
+                note:
+                  type: string
+              additionalProperties: false
+      responses:
+        '200':
+          description: Correct attendance for one day
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceRecord'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '413':
+          $ref: '#/components/responses/413'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: patchAttendance
+      summary: Correct attendance for one day
+      description: Minimum role — manager.
+      parameters:
+      - name: employee
+        in: path
+        schema:
+          type: string
+        required: true
+      - name: date
+        in: path
+        schema:
+          type: string
+          format: date
+        required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                clock_in:
+                  type: string
+                  example: 09:00
+                clock_out:
+                  type: string
+                  example: '18:00'
+                break_minutes:
+                  type: integer
+                  minimum: 0
+                  maximum: 1439
+                status:
+                  type: string
+                  enum:
+                  - 出勤
+                  - 欠勤
+                  - 有給休暇
+                  - 半休
+                  - 休日
+                  - 在宅勤務
+                  - 残業
+                note:
+                  type: string
+              additionalProperties: false
+      responses:
+        '200':
+          description: Correct attendance for one day
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceRecord'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '413':
+          $ref: '#/components/responses/413'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/clock:
+    post:
+      operationId: recordClock
+      summary: Record a clock event
+      description: Minimum role — employee. Employee tokens must omit timestamp. Managers and admins can supply
+        an RFC 3339 time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                employee_id:
+                  type: string
+                type:
+                  type: string
+                  enum:
+                  - clock_in
+                  - clock_out
+                  - break_start
+                  - break_end
+                timestamp:
+                  type: string
+                  format: date-time
+                location:
+                  type: string
+                note:
+                  type: string
+              additionalProperties: false
+              required:
+              - employee_id
+              - type
+            example:
+              employee_id: emp-001
+              type: clock_in
+      responses:
+        '201':
+          description: Record a clock event
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  record:
+                    $ref: '#/components/schemas/ClockRecord'
+                  timestamp:
+                    type: string
+                  type_ja:
+                    type: string
+                  message:
+                    type: string
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '413':
+          $ref: '#/components/responses/413'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/attendance:
+    get:
+      operationId: getAttendance
+      summary: Read one day or a month of attendance
+      description: Minimum role — employee. Specify employee_id unless using an employee token. A date takes precedence
+        over month. Days without records return a status label.
+      parameters:
+      - name: employee_id
+        in: query
+        schema:
+          type: string
+        example: emp-001
+        description: Employee tokens default to the authenticated employee.
+      - name: date
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: month
+        in: query
+        schema:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        example: 2026-03
+      responses:
+        '200':
+          description: Read one day or a month of attendance
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/AttendanceRecord'
+                - type: object
+                  properties:
+                    records:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/AttendanceRecord'
+                      nullable: true
+                    employee_id:
+                      type: string
+                    month:
+                      type: string
+                    count:
+                      type: integer
+                    total_work_minutes:
+                      type: integer
+                    total_overtime_minutes:
+                      type: integer
+                    total_work_time:
+                      type: string
+                    total_overtime:
+                      type: string
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/leave:
+    get:
+      operationId: listLeave
+      summary: List leave requests
+      description: Minimum role — employee.
+      parameters:
+      - name: employee_id
+        in: query
+        schema:
+          type: string
+        example: emp-001
+        description: Employee tokens default to the authenticated employee.
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - pending
+          - approved
+          - rejected
+      responses:
+        '200':
+          description: List leave requests
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                  requests:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LeaveRequest'
+                    nullable: true
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: requestLeave
+      summary: Request leave
+      description: Minimum role — employee. Omit days to count weekdays automatically. Dates must fall in one
+        year. Half days must use a single weekday.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                employee_id:
+                  type: string
+                start_date:
+                  type: string
+                  format: date
+                end_date:
+                  type: string
+                  format: date
+                type:
+                  type: string
+                  enum:
+                  - 有給休暇
+                  - 午前半休
+                  - 午後半休
+                  - 病気休暇
+                  - 特別休暇
+                  - 育児休暇
+                days:
+                  type: number
+                reason:
+                  type: string
+              additionalProperties: false
+              required:
+              - employee_id
+              - start_date
+            example:
+              employee_id: emp-001
+              start_date: '2026-03-02'
+      responses:
+        '201':
+          description: Request leave
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveRequest'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '413':
+          $ref: '#/components/responses/413'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/leave/balance:
+    get:
+      operationId: leaveBalance
+      summary: Read the current leave balance or list stored balances
+      description: Minimum role — employee.
+      parameters:
+      - name: employee_id
+        in: query
+        schema:
+          type: string
+        example: emp-001
+        description: Employee tokens default to the authenticated employee.
+      responses:
+        '200':
+          description: Read the current leave balance or list stored balances
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/LeaveBalance'
+                - type: object
+                  properties:
+                    count:
+                      type: integer
+                    balances:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/LeaveBalance'
+                      nullable: true
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/leave/{id}/approve:
+    post:
+      operationId: decideLeave
+      summary: Approve or reject a pending request
+      description: Minimum role — manager. Self-approval is forbidden. The token sets the approver. Repeated decisions
+        return 409.
+      parameters:
+      - name: id
+        in: path
+        schema:
+          type: string
+        required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                action:
+                  type: string
+                  enum:
+                  - approve
+                  - reject
+                approved_by:
+                  type: string
+                  deprecated: true
+              additionalProperties: false
+              required:
+              - action
+            example:
+              action: approve
+      responses:
+        '200':
+          description: Approve or reject a pending request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeaveRequest'
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '409':
+          $ref: '#/components/responses/409'
+        '413':
+          $ref: '#/components/responses/413'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/reports/monthly:
+    get:
+      operationId: monthlyReport
+      summary: Get an employee or organization summary
+      description: Minimum role — employee.
+      parameters:
+      - name: employee_id
+        in: query
+        schema:
+          type: string
+        example: emp-001
+        description: Employee tokens default to the authenticated employee.
+      - name: month
+        in: query
+        schema:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        example: 2026-03
+      responses:
+        '200':
+          description: Get an employee or organization summary
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/MonthlySummary'
+                - type: object
+                  properties:
+                    summaries:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/MonthlySummary'
+                      nullable: true
+                    year:
+                      type: integer
+                    month:
+                      type: integer
+                    employee_count:
+                      type: integer
+                    total_overtime_minutes:
+                      type: integer
+                    total_overtime:
+                      type: string
+                    alert_count:
+                      type: integer
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/reports/overtime:
+    get:
+      operationId: overtimeReport
+      summary: Get daily overtime and estimated pay
+      description: Minimum role — employee. Specify employee_id unless using an employee token.
+      parameters:
+      - name: employee_id
+        in: query
+        schema:
+          type: string
+        example: emp-001
+        description: Employee tokens default to the authenticated employee.
+      - name: month
+        in: query
+        schema:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        example: 2026-03
+      responses:
+        '200':
+          description: Get daily overtime and estimated pay
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  employee_id:
+                    type: string
+                  employee_name:
+                    type: string
+                  year:
+                    type: integer
+                  month:
+                    type: integer
+                  details:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OvertimeDetail'
+                    nullable: true
+                  total_overtime:
+                    type: string
+                  total_late_night:
+                    type: string
+                  total_pay:
+                    type: number
+                  overtime_rate:
+                    type: number
+                  late_night_rate:
+                    type: number
+                  hourly_wage:
+                    type: number
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/stats:
+    get:
+      operationId: attendanceStats
+      summary: Inspect workforce statistics
+      description: Minimum role — manager.
+      responses:
+        '200':
+          description: Inspect workforce statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_employees:
+                    type: integer
+                  total_attendance:
+                    type: integer
+                  total_leave_requests:
+                    type: integer
+                  today:
+                    type: object
+                    properties:
+                      date:
+                        type: string
+                        format: date
+                      present:
+                        type: integer
+                      on_leave:
+                        type: integer
+                      absent:
+                        type: integer
+        '401':
+          $ref: '#/components/responses/401'
+        '403':
+          $ref: '#/components/responses/403'
+        '503':
+          $ref: '#/components/responses/503'
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+      - error
+      - message
+    Employee:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        name_kana:
+          type: string
+        email:
+          type: string
+        department:
+          type: string
+        position:
+          type: string
+        hire_date:
+          type: string
+          format: date-time
+        hourly_wage:
+          type: number
+        work_pattern:
+          type: string
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+    AttendanceRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        employee_id:
+          type: string
+        date:
+          type: string
+        clock_in:
+          type: string
+          format: date-time
+        clock_out:
+          type: string
+          format: date-time
+        break_minutes:
+          type: integer
+        work_minutes:
+          type: integer
+        overtime_minutes:
+          type: integer
+        late_night_minutes:
+          type: integer
+        status:
+          type: string
+        is_holiday_work:
+          type: boolean
+        note:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ClockRecord:
+      type: object
+      properties:
+        id:
+          type: string
+        employee_id:
+          type: string
+        type:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        location:
+          type: string
+        note:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    LeaveRequest:
+      type: object
+      properties:
+        id:
+          type: string
+        employee_id:
+          type: string
+        type:
+          type: string
+        start_date:
+          type: string
+        end_date:
+          type: string
+        days:
+          type: number
+        reason:
+          type: string
+        status:
+          type: string
+        approved_by:
+          type: string
+        approved_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    LeaveBalance:
+      type: object
+      properties:
+        employee_id:
+          type: string
+        fiscal_year:
+          type: integer
+        granted:
+          type: number
+        used:
+          type: number
+        remaining:
+          type: number
+        carried:
+          type: number
+        expiry_date:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+    MonthlySummary:
+      type: object
+      properties:
+        employee_id:
+          type: string
+        employee_name:
+          type: string
+        year:
+          type: integer
+        month:
+          type: integer
+        work_days:
+          type: integer
+        scheduled_days:
+          type: integer
+        absent_days:
+          type: integer
+        leave_days:
+          type: number
+        total_work_minutes:
+          type: integer
+        legal_work_minutes:
+          type: integer
+        overtime_minutes:
+          type: integer
+        late_night_minutes:
+          type: integer
+        holiday_minutes:
+          type: integer
+        base_wage:
+          type: number
+        overtime_pay:
+          type: number
+        total_wage:
+          type: number
+        alerts:
+          type: array
+          items:
+            type: string
+          nullable: true
+    OvertimeDetail:
+      type: object
+      properties:
+        date:
+          type: string
+        work_hours:
+          type: number
+        overtime_hours:
+          type: number
+        late_night_hours:
+          type: number
+        is_holiday:
+          type: boolean
+        overtime_pay:
+          type: number
+  responses:
+    Error:
+      description: Request rejected or service unavailable. See the machine-readable error code.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '401':
+      description: Bearer token required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '403':
+      description: Insufficient permission
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '503':
+      description: Storage unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '400':
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '413':
+      description: Request exceeds 2 MiB
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '404':
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '409':
+      description: State conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      description: Use a configured KINTAI_TOKENS token. Never commit credentials.
+security:
+- bearer: []

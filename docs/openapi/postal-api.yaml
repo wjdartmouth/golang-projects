@@ -1,0 +1,199 @@
+openapi: 3.0.3
+info:
+  title: Japan Post lookup
+  version: 1.0.0
+  description: Uses the configured Japan Post CSV or a small sample dataset. Preserve leading zeros by sending
+    postal codes as strings.
+servers:
+- url: http://localhost:8082
+paths:
+  /health:
+    get:
+      operationId: health
+      summary: Check service health
+      responses:
+        '200':
+          description: Check service health
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  service:
+                    type: string
+                required:
+                - status
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/postal/lookup:
+    get:
+      operationId: lookupPostal
+      summary: Look up addresses by postal code
+      parameters:
+      - name: code
+        in: query
+        schema:
+          type: string
+          pattern: ^[0-9]{3}-?[0-9]{4}$
+        example: 150-0001
+        required: true
+      responses:
+        '200':
+          description: Look up addresses by postal code
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  postal_code:
+                    type: string
+                  count:
+                    type: integer
+                  addresses:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PostalRecord'
+                    nullable: true
+        '400':
+          $ref: '#/components/responses/400'
+        '404':
+          $ref: '#/components/responses/404'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/postal/search:
+    get:
+      operationId: searchPostal
+      summary: Search up to 20 addresses by name or kana
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+        example: 渋谷
+        required: true
+      responses:
+        '200':
+          description: Search up to 20 addresses by name or kana
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  query:
+                    type: string
+                  count:
+                    type: integer
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PostalRecord'
+                    nullable: true
+        '400':
+          $ref: '#/components/responses/400'
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/postal/validate:
+    get:
+      operationId: validatePostal
+      summary: Check format and existence independently
+      parameters:
+      - name: code
+        in: query
+        schema:
+          type: string
+        example: 150-0001
+      responses:
+        '200':
+          description: Check format and existence independently
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  postal_code:
+                    type: string
+                  is_valid_format:
+                    type: boolean
+                  exists:
+                    type: boolean
+        default:
+          $ref: '#/components/responses/Error'
+  /api/v1/postal/stats:
+    get:
+      operationId: postalStats
+      summary: Inspect the loaded dataset
+      responses:
+        '200':
+          description: Inspect the loaded dataset
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total_records:
+                    type: integer
+                  loaded_at:
+                    type: string
+                    format: date-time
+                  data_source:
+                    type: string
+                  note:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+      required:
+      - error
+      - message
+    PostalRecord:
+      type: object
+      properties:
+        postal_code:
+          type: string
+        postal_code_fmt:
+          type: string
+        pref_code:
+          type: string
+        prefecture:
+          type: string
+        prefecture_kana:
+          type: string
+        city:
+          type: string
+        city_kana:
+          type: string
+        town:
+          type: string
+        town_kana:
+          type: string
+        full_address:
+          type: string
+  responses:
+    Error:
+      description: Request rejected or service unavailable. See the machine-readable error code.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '400':
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    '404':
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
