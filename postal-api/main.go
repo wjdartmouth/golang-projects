@@ -28,11 +28,11 @@ type PostalRecord struct {
 
 // PostalDB is the in-memory database
 type PostalDB struct {
-	mu      sync.RWMutex
-	byCode  map[string][]PostalRecord // postal code -> records
-	byPref  map[string][]PostalRecord // prefecture -> records
-	total   int
-	loaded  bool
+	mu       sync.RWMutex
+	byCode   map[string][]PostalRecord // postal code -> records
+	byPref   map[string][]PostalRecord // prefecture -> records
+	total    int
+	loaded   bool
 	loadedAt time.Time
 }
 
@@ -170,9 +170,13 @@ func parseCSVLine(line string) []string {
 
 // validPostalCode requires exactly seven ASCII digits after hyphen normalization.
 func validPostalCode(code string) bool {
-	if len(code) != 7 { return false }
+	if len(code) != 7 {
+		return false
+	}
 	for i := 0; i < len(code); i++ {
-		if code[i] < '0' || code[i] > '9' { return false }
+		if code[i] < '0' || code[i] > '9' {
+			return false
+		}
 	}
 	return true
 }
@@ -290,7 +294,7 @@ func handleValidate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"postal_code": code,
+		"postal_code":     code,
 		"is_valid_format": isValid,
 		"exists":          exists,
 	})

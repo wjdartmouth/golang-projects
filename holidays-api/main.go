@@ -39,7 +39,7 @@ func japaneseHolidays(year int) []Holiday {
 
 	// Fixed holidays
 	fixed := []struct {
-		month, day  int
+		month, day         int
 		name, nameEn, desc string
 	}{
 		{1, 1, "元日", "New Year's Day", "一年の始まりを祝う"},
@@ -189,10 +189,10 @@ func calcSubstituteHolidays(holidays []Holiday, year int) []Holiday {
 				subDate := next.Format("2006-01-02")
 				if !holidayDates[subDate] {
 					substitutes = append(substitutes, Holiday{
-						Date:   subDate,
-						Name:   "振替休日",
-						NameEn: "Substitute Holiday",
-						Type:   "substitute",
+						Date:        subDate,
+						Name:        "振替休日",
+						NameEn:      "Substitute Holiday",
+						Type:        "substitute",
 						Description: fmt.Sprintf("%s の振替休日", h.Name),
 					})
 					holidayDates[subDate] = true
@@ -285,10 +285,10 @@ func handleCheck(w http.ResponseWriter, r *http.Request) {
 	}
 
 	result := map[string]interface{}{
-		"date":           dateStr,
-		"weekday":        t.Weekday().String(),
-		"weekday_ja":     weekdayJa(t.Weekday()),
-		"is_holiday":     isHoliday,
+		"date":            dateStr,
+		"weekday":         t.Weekday().String(),
+		"weekday_ja":      weekdayJa(t.Weekday()),
+		"is_holiday":      isHoliday,
 		"is_business_day": isBusinessDay(t, holidays),
 	}
 	if matchedHoliday != nil {
@@ -323,10 +323,10 @@ func handleNextBusinessDay(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{
-		"from":             dateStr,
+		"from":              dateStr,
 		"next_business_day": next.Format("2006-01-02"),
-		"weekday":          next.Weekday().String(),
-		"weekday_ja":       weekdayJa(next.Weekday()),
+		"weekday":           next.Weekday().String(),
+		"weekday_ja":        weekdayJa(next.Weekday()),
 	})
 }
 

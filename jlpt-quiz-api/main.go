@@ -165,24 +165,24 @@ func (g Grammar) FirstExample() *Example {
 }
 
 type QuizSession struct {
-	ID          string
-	Level       JLPTLevel
-	Kind        QuizKind
-	Mode        QuizMode
-	ItemIDs     []string
-	CurrentIdx  int
-	Score       int
-	Total       int
-	Correct     int
-	Wrong       int
-	StartedAt   time.Time
-	UpdatedAt   time.Time
-	Finished    bool
-	Misses      []Miss
-	StreakCount int
-	BestStreak  int
-	ChoiceKey   map[string]string // opaque choice token → item id (current question)
-	CurrentQuestion *QuizQuestion // cached response for the current item
+	ID              string
+	Level           JLPTLevel
+	Kind            QuizKind
+	Mode            QuizMode
+	ItemIDs         []string
+	CurrentIdx      int
+	Score           int
+	Total           int
+	Correct         int
+	Wrong           int
+	StartedAt       time.Time
+	UpdatedAt       time.Time
+	Finished        bool
+	Misses          []Miss
+	StreakCount     int
+	BestStreak      int
+	ChoiceKey       map[string]string // opaque choice token → item id (current question)
+	CurrentQuestion *QuizQuestion     // cached response for the current item
 }
 
 type QuizQuestion struct {
@@ -1252,7 +1252,9 @@ func main() {
 	rand.Seed(time.Now().UnixNano())
 	loadData()
 	repo, closeDB, err := configureSessionBackend(os.Getenv("JLPT_SESSION_BACKEND"), os.Getenv("JLPT_DATABASE_URL"), os.Getenv("JLPT_SESSION_SNAPSHOT"))
-	if err != nil { log.Fatal(err) }
+	if err != nil {
+		log.Fatal(err)
+	}
 	defer closeDB()
 	activeRepository = repo
 	if activeRepository != nil {

@@ -53,30 +53,30 @@ type Department struct {
 
 // Employee represents a company employee
 type Employee struct {
-	ID           string    `json:"id"`
-	Name         string    `json:"name"`
-	NameKana     string    `json:"name_kana"`
-	Email        string    `json:"email"`
-	Department   string    `json:"department"`
-	Position     string    `json:"position"`
-	HireDate     time.Time `json:"hire_date"`
-	HourlyWage   float64   `json:"hourly_wage"` // 時給 (for overtime calc)
-	WorkPattern  string    `json:"work_pattern"` // "standard", "flex", "shift"
-	IsActive     bool      `json:"is_active"`
-	CreatedAt    time.Time `json:"created_at"`
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	NameKana    string    `json:"name_kana"`
+	Email       string    `json:"email"`
+	Department  string    `json:"department"`
+	Position    string    `json:"position"`
+	HireDate    time.Time `json:"hire_date"`
+	HourlyWage  float64   `json:"hourly_wage"`  // 時給 (for overtime calc)
+	WorkPattern string    `json:"work_pattern"` // "standard", "flex", "shift"
+	IsActive    bool      `json:"is_active"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 // AttendanceStatus for a single day
 type AttendanceStatus string
 
 const (
-	StatusPresent  AttendanceStatus = "出勤"
-	StatusAbsent   AttendanceStatus = "欠勤"
-	StatusLeave    AttendanceStatus = "有給休暇"
+	StatusPresent   AttendanceStatus = "出勤"
+	StatusAbsent    AttendanceStatus = "欠勤"
+	StatusLeave     AttendanceStatus = "有給休暇"
 	StatusHalfLeave AttendanceStatus = "半休"
-	StatusHoliday  AttendanceStatus = "休日"
-	StatusRemote   AttendanceStatus = "在宅勤務"
-	StatusOvertime AttendanceStatus = "残業"
+	StatusHoliday   AttendanceStatus = "休日"
+	StatusRemote    AttendanceStatus = "在宅勤務"
+	StatusOvertime  AttendanceStatus = "残業"
 )
 
 // ClockRecord is a single clock-in or clock-out event
@@ -98,8 +98,8 @@ type AttendanceRecord struct {
 	ClockIn         *time.Time       `json:"clock_in,omitempty"`
 	ClockOut        *time.Time       `json:"clock_out,omitempty"`
 	BreakMinutes    int              `json:"break_minutes"`
-	WorkMinutes     int              `json:"work_minutes"`      // 実労働時間
-	OvertimeMinutes int              `json:"overtime_minutes"`  // 残業時間
+	WorkMinutes     int              `json:"work_minutes"`       // 実労働時間
+	OvertimeMinutes int              `json:"overtime_minutes"`   // 残業時間
 	LateNightMins   int              `json:"late_night_minutes"` // 深夜残業
 	Status          AttendanceStatus `json:"status"`
 	IsHolidayWork   bool             `json:"is_holiday_work"`
@@ -112,40 +112,40 @@ type AttendanceRecord struct {
 type LeaveType string
 
 const (
-	LeaveTypeAnnual   LeaveType = "有給休暇"
-	LeaveTypeHalfAM   LeaveType = "午前半休"
-	LeaveTypeHalfPM   LeaveType = "午後半休"
-	LeaveTypeSick     LeaveType = "病気休暇"
-	LeaveTypeSpecial  LeaveType = "特別休暇"
+	LeaveTypeAnnual    LeaveType = "有給休暇"
+	LeaveTypeHalfAM    LeaveType = "午前半休"
+	LeaveTypeHalfPM    LeaveType = "午後半休"
+	LeaveTypeSick      LeaveType = "病気休暇"
+	LeaveTypeSpecial   LeaveType = "特別休暇"
 	LeaveTypeMaternity LeaveType = "育児休暇"
 )
 
 // LeaveRequest 有給休暇申請
 type LeaveRequest struct {
-	ID         string    `json:"id"`
-	EmployeeID string    `json:"employee_id"`
-	Type       LeaveType `json:"type"`
-	StartDate  string    `json:"start_date"` // YYYY-MM-DD
-	EndDate    string    `json:"end_date"`   // YYYY-MM-DD
-	Days       float64   `json:"days"`        // 0.5 for half-day
-	Reason     string    `json:"reason,omitempty"`
-	Status     string    `json:"status"` // "pending", "approved", "rejected"
-	ApprovedBy string    `json:"approved_by,omitempty"`
+	ID         string     `json:"id"`
+	EmployeeID string     `json:"employee_id"`
+	Type       LeaveType  `json:"type"`
+	StartDate  string     `json:"start_date"` // YYYY-MM-DD
+	EndDate    string     `json:"end_date"`   // YYYY-MM-DD
+	Days       float64    `json:"days"`       // 0.5 for half-day
+	Reason     string     `json:"reason,omitempty"`
+	Status     string     `json:"status"` // "pending", "approved", "rejected"
+	ApprovedBy string     `json:"approved_by,omitempty"`
 	ApprovedAt *time.Time `json:"approved_at,omitempty"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
 }
 
 // LeaveBalance 有給休暇残日数
 type LeaveBalance struct {
-	EmployeeID     string    `json:"employee_id"`
-	FiscalYear     int       `json:"fiscal_year"`
-	Granted        float64   `json:"granted"`          // 付与日数
-	Used           float64   `json:"used"`             // 使用日数
-	Remaining      float64   `json:"remaining"`        // 残日数
-	Carried        float64   `json:"carried"`          // 繰越日数
-	ExpiryDate     string    `json:"expiry_date"`      // 有効期限
-	UpdatedAt      time.Time `json:"updated_at"`
+	EmployeeID string    `json:"employee_id"`
+	FiscalYear int       `json:"fiscal_year"`
+	Granted    float64   `json:"granted"`     // 付与日数
+	Used       float64   `json:"used"`        // 使用日数
+	Remaining  float64   `json:"remaining"`   // 残日数
+	Carried    float64   `json:"carried"`     // 繰越日数
+	ExpiryDate string    `json:"expiry_date"` // 有効期限
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 // MonthlySummary 月次勤怠サマリー
@@ -164,21 +164,21 @@ type MonthlySummary struct {
 	LateNightMinutes int     `json:"late_night_minutes"` // 深夜労働
 	HolidayMinutes   int     `json:"holiday_minutes"`    // 休日労働
 	// 給与計算
-	BaseWage         float64 `json:"base_wage"`          // 基本給（概算）
-	OvertimePay      float64 `json:"overtime_pay"`       // 残業代
-	TotalWage        float64 `json:"total_wage"`         // 合計
+	BaseWage    float64 `json:"base_wage"`    // 基本給（概算）
+	OvertimePay float64 `json:"overtime_pay"` // 残業代
+	TotalWage   float64 `json:"total_wage"`   // 合計
 	// 労務管理アラート
-	Alerts           []string `json:"alerts,omitempty"`  // 過労・未取得等の警告
+	Alerts []string `json:"alerts,omitempty"` // 過労・未取得等の警告
 }
 
 // OvertimeDetail 残業明細
 type OvertimeDetail struct {
-	Date            string  `json:"date"`
-	WorkHours       float64 `json:"work_hours"`
-	OvertimeHours   float64 `json:"overtime_hours"`
-	LateNightHours  float64 `json:"late_night_hours"`
-	IsHoliday       bool    `json:"is_holiday"`
-	OvertimePay     float64 `json:"overtime_pay"`
+	Date           string  `json:"date"`
+	WorkHours      float64 `json:"work_hours"`
+	OvertimeHours  float64 `json:"overtime_hours"`
+	LateNightHours float64 `json:"late_night_hours"`
+	IsHoliday      bool    `json:"is_holiday"`
+	OvertimePay    float64 `json:"overtime_pay"`
 }
 
 // ─────────────────────────────────────────────
@@ -512,7 +512,7 @@ func calcOvertimePay(workMins, overtimeMins, lateNightMins int, hourlyWage float
 	// Simplified: apply 1.35× rate to late-night hours
 	lateNightPay := float64(lateNightMins) / 60 * hourlyWage * (OvertimeRateLate - 1.0)
 
-	return math.Round(regularPay+overtimePay+lateNightPay)
+	return math.Round(regularPay + overtimePay + lateNightPay)
 }
 
 // buildMonthlySummary aggregates attendance for a given month
@@ -771,7 +771,7 @@ func handleClock(w http.ResponseWriter, r *http.Request) {
 
 	var req struct {
 		EmployeeID string `json:"employee_id"`
-		Type       string `json:"type"` // clock_in, clock_out, break_start, break_end
+		Type       string `json:"type"`                // clock_in, clock_out, break_start, break_end
 		Timestamp  string `json:"timestamp,omitempty"` // optional, defaults to now
 		Location   string `json:"location,omitempty"`
 		Note       string `json:"note,omitempty"`
@@ -949,13 +949,13 @@ func handleAttendance(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, 200, map[string]interface{}{
-		"employee_id":         empID,
-		"month":               monthStr,
-		"records":             records,
-		"count":               len(records),
-		"total_work_time":     minsToHHMM(totalWork),
-		"total_overtime":      minsToHHMM(totalOT),
-		"total_work_minutes":  totalWork,
+		"employee_id":            empID,
+		"month":                  monthStr,
+		"records":                records,
+		"count":                  len(records),
+		"total_work_time":        minsToHHMM(totalWork),
+		"total_overtime":         minsToHHMM(totalOT),
+		"total_work_minutes":     totalWork,
 		"total_overtime_minutes": totalOT,
 	})
 }
@@ -1209,12 +1209,12 @@ func handleLeaveBalance(w http.ResponseWriter, r *http.Request) {
 		// Calculate entitlement from hire date
 		granted := calcPaidLeaveEntitlement(emp.HireDate)
 		writeJSON(w, 200, map[string]interface{}{
-			"employee_id":  empID,
-			"fiscal_year":  year,
-			"granted":      granted,
-			"used":         0,
-			"remaining":    granted,
-			"entitlement":  fmt.Sprintf("勤続%.1f年 → 年次有給付与 %.0f日", time.Since(emp.HireDate).Hours()/24/365, granted),
+			"employee_id": empID,
+			"fiscal_year": year,
+			"granted":     granted,
+			"used":        0,
+			"remaining":   granted,
+			"entitlement": fmt.Sprintf("勤続%.1f年 → 年次有給付与 %.0f日", time.Since(emp.HireDate).Hours()/24/365, granted),
 		})
 		return
 	}
@@ -1279,13 +1279,13 @@ func handleMonthlySummary(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, 200, map[string]interface{}{
-		"year":                  year,
-		"month":                 month,
-		"employee_count":        len(summaries),
+		"year":                   year,
+		"month":                  month,
+		"employee_count":         len(summaries),
 		"total_overtime_minutes": totalOT,
-		"total_overtime":        minsToHHMM(totalOT),
-		"alert_count":           totalAlerts,
-		"summaries":             summaries,
+		"total_overtime":         minsToHHMM(totalOT),
+		"alert_count":            totalAlerts,
+		"summaries":              summaries,
 	})
 }
 
@@ -1348,17 +1348,17 @@ func handleOvertimeReport(w http.ResponseWriter, r *http.Request) {
 	db.mu.RUnlock()
 
 	writeJSON(w, 200, map[string]interface{}{
-		"employee_id":     empID,
-		"employee_name":   emp.Name,
-		"year":            year,
-		"month":           month,
-		"details":         details,
-		"total_overtime":  minsToHHMM(totalOT),
+		"employee_id":      empID,
+		"employee_name":    emp.Name,
+		"year":             year,
+		"month":            month,
+		"details":          details,
+		"total_overtime":   minsToHHMM(totalOT),
 		"total_late_night": minsToHHMM(totalLN),
-		"total_pay":       totalPay,
-		"overtime_rate":   OvertimeRateLegal,
-		"late_night_rate": OvertimeRateLate,
-		"hourly_wage":     emp.HourlyWage,
+		"total_pay":        totalPay,
+		"overtime_rate":    OvertimeRateLegal,
+		"late_night_rate":  OvertimeRateLate,
+		"hourly_wage":      emp.HourlyWage,
 	})
 }
 
@@ -1386,14 +1386,14 @@ func handleStats(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, 200, map[string]interface{}{
-		"total_employees":     totalEmp,
-		"total_attendance":    totalAtt,
+		"total_employees":      totalEmp,
+		"total_attendance":     totalAtt,
 		"total_leave_requests": totalLeave,
 		"today": map[string]interface{}{
-			"date":          today,
-			"present":       todayPresent,
-			"on_leave":      todayLeave,
-			"absent":        totalEmp - todayPresent - todayLeave,
+			"date":     today,
+			"present":  todayPresent,
+			"on_leave": todayLeave,
+			"absent":   totalEmp - todayPresent - todayLeave,
 		},
 		"overtime_rate":    OvertimeRateLegal,
 		"late_night_rate":  OvertimeRateLate,

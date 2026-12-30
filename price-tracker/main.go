@@ -93,17 +93,17 @@ type PlatformInfo struct {
 
 // TrackedProduct is a product being monitored
 type TrackedProduct struct {
-	ID           string    `json:"id"`
-	Name         string    `json:"name"`
-	NameJa       string    `json:"name_ja,omitempty"`
-	Category     string    `json:"category"`
-	ImageURL     string    `json:"image_url,omitempty"`
-	TargetPrice  int       `json:"target_price,omitempty"` // Alert if price drops below this (円)
-	AlertPct     float64   `json:"alert_pct,omitempty"`    // Alert if drops by this % from peak
-	Tags         []string  `json:"tags,omitempty"`
-	IsActive     bool      `json:"is_active"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID          string    `json:"id"`
+	Name        string    `json:"name"`
+	NameJa      string    `json:"name_ja,omitempty"`
+	Category    string    `json:"category"`
+	ImageURL    string    `json:"image_url,omitempty"`
+	TargetPrice int       `json:"target_price,omitempty"` // Alert if price drops below this (円)
+	AlertPct    float64   `json:"alert_pct,omitempty"`    // Alert if drops by this % from peak
+	Tags        []string  `json:"tags,omitempty"`
+	IsActive    bool      `json:"is_active"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 
 	// Per-platform listings
 	Listings []ProductListing `json:"listings"`
@@ -111,15 +111,15 @@ type TrackedProduct struct {
 
 // ProductListing tracks a product on a specific platform
 type ProductListing struct {
-	ProductID    string    `json:"product_id"`
-	Platform     Platform  `json:"platform"`
-	URL          string    `json:"url"`
-	ShopName     string    `json:"shop_name,omitempty"`
-	SKU          string    `json:"sku,omitempty"`
-	IsActive     bool      `json:"is_active"`
-	LastChecked  time.Time `json:"last_checked"`
-	LastError    string    `json:"last_error,omitempty"`
-	CheckCount   int       `json:"check_count"`
+	ProductID   string    `json:"product_id"`
+	Platform    Platform  `json:"platform"`
+	URL         string    `json:"url"`
+	ShopName    string    `json:"shop_name,omitempty"`
+	SKU         string    `json:"sku,omitempty"`
+	IsActive    bool      `json:"is_active"`
+	LastChecked time.Time `json:"last_checked"`
+	LastError   string    `json:"last_error,omitempty"`
+	CheckCount  int       `json:"check_count"`
 }
 
 // PricePoint is a single price observation
@@ -127,8 +127,8 @@ type PricePoint struct {
 	ID          string    `json:"id"`
 	ProductID   string    `json:"product_id"`
 	Platform    Platform  `json:"platform"`
-	Price       int       `json:"price"`        // 円 (tax-included)
-	PriceTaxEx  int       `json:"price_tax_ex"` // 税抜価格
+	Price       int       `json:"price"`            // 円 (tax-included)
+	PriceTaxEx  int       `json:"price_tax_ex"`     // 税抜価格
 	Points      int       `json:"points,omitempty"` // 楽天ポイント etc.
 	IsAvailable bool      `json:"is_available"`
 	IsSale      bool      `json:"is_sale"`
@@ -170,19 +170,19 @@ type ScrapeStat struct {
 
 // PriceSummary aggregates price history for a product/platform
 type PriceSummary struct {
-	ProductID    string   `json:"product_id"`
-	Platform     Platform `json:"platform"`
-	CurrentPrice int      `json:"current_price"`
-	AllTimeHigh  int      `json:"all_time_high"`
-	AllTimeLow   int      `json:"all_time_low"`
-	AvgPrice     int      `json:"avg_price"`
+	ProductID    string       `json:"product_id"`
+	Platform     Platform     `json:"platform"`
+	CurrentPrice int          `json:"current_price"`
+	AllTimeHigh  int          `json:"all_time_high"`
+	AllTimeLow   int          `json:"all_time_low"`
+	AvgPrice     int          `json:"avg_price"`
 	PriceHistory []PricePoint `json:"price_history"`
-	Change24h    int      `json:"change_24h"`
-	ChangePct24h float64  `json:"change_pct_24h"`
-	Change7d     int      `json:"change_7d"`
-	ChangePct7d  float64  `json:"change_pct_7d"`
-	TrendDir     string   `json:"trend_dir"` // "up", "down", "flat"
-	DataPoints   int      `json:"data_points"`
+	Change24h    int          `json:"change_24h"`
+	ChangePct24h float64      `json:"change_pct_24h"`
+	Change7d     int          `json:"change_7d"`
+	ChangePct7d  float64      `json:"change_pct_7d"`
+	TrendDir     string       `json:"trend_dir"` // "up", "down", "flat"
+	DataPoints   int          `json:"data_points"`
 }
 
 // ─────────────────────────────────────────────
@@ -214,9 +214,9 @@ func histKey(productID string, platform Platform) string {
 
 // Scraper handles the actual HTTP fetch + price extraction
 type Scraper struct {
-	client    *http.Client
+	client     *http.Client
 	userAgents []string
-	delay     time.Duration
+	delay      time.Duration
 }
 
 func newScraper() *Scraper {
@@ -916,11 +916,11 @@ func max(a, b int) int {
 
 // Scheduler runs periodic price checks
 type Scheduler struct {
-	scraper   *Scraper
-	interval  time.Duration
-	stopCh    chan struct{}
-	running   bool
-	mu        sync.Mutex
+	scraper  *Scraper
+	interval time.Duration
+	stopCh   chan struct{}
+	running  bool
+	mu       sync.Mutex
 }
 
 func newScheduler(scraper *Scraper, interval time.Duration) *Scheduler {
@@ -1065,7 +1065,7 @@ func seedData() {
 		{
 			ID: "prod-001", Name: "Sony WH-1000XM5", NameJa: "ソニー WH-1000XM5 ワイヤレスノイキャンヘッドホン",
 			Category: "ヘッドホン・イヤホン", AlertPct: 5, TargetPrice: 35000,
-			Tags: []string{"sony", "ヘッドホン", "ノイキャン", "ワイヤレス"},
+			Tags:     []string{"sony", "ヘッドホン", "ノイキャン", "ワイヤレス"},
 			IsActive: true, CreatedAt: now, UpdatedAt: now,
 			Listings: []ProductListing{
 				{ProductID: "prod-001", Platform: PlatformRakuten, URL: "https://item.rakuten.co.jp/edion/4548736132276/", IsActive: true},
@@ -1076,7 +1076,7 @@ func seedData() {
 		{
 			ID: "prod-002", Name: "Nintendo Switch 本体", NameJa: "Nintendo Switch（有機ELモデル）",
 			Category: "ゲーム機・本体", AlertPct: 3, TargetPrice: 30000,
-			Tags: []string{"nintendo", "switch", "ゲーム機"},
+			Tags:     []string{"nintendo", "switch", "ゲーム機"},
 			IsActive: true, CreatedAt: now, UpdatedAt: now,
 			Listings: []ProductListing{
 				{ProductID: "prod-002", Platform: PlatformRakuten, URL: "https://item.rakuten.co.jp/yodobashi/4902370548495/", IsActive: true},
@@ -1088,7 +1088,7 @@ func seedData() {
 		{
 			ID: "prod-003", Name: "Apple iPhone 16 Pro", NameJa: "Apple iPhone 16 Pro 256GB",
 			Category: "スマートフォン", AlertPct: 5, TargetPrice: 140000,
-			Tags: []string{"apple", "iphone", "スマホ"},
+			Tags:     []string{"apple", "iphone", "スマホ"},
 			IsActive: true, CreatedAt: now, UpdatedAt: now,
 			Listings: []ProductListing{
 				{ProductID: "prod-003", Platform: PlatformRakuten, URL: "https://item.rakuten.co.jp/biccamera/0045400000000/", IsActive: true},
@@ -1098,7 +1098,7 @@ func seedData() {
 		{
 			ID: "prod-004", Name: "Dyson V15 Detect", NameJa: "ダイソン コードレス掃除機 V15 Detect",
 			Category: "家電・掃除機", AlertPct: 8, TargetPrice: 60000,
-			Tags: []string{"dyson", "掃除機", "コードレス"},
+			Tags:     []string{"dyson", "掃除機", "コードレス"},
 			IsActive: true, CreatedAt: now, UpdatedAt: now,
 			Listings: []ProductListing{
 				{ProductID: "prod-004", Platform: PlatformRakuten, URL: "https://item.rakuten.co.jp/dyson-jp/sv22ff/", IsActive: true},
@@ -1109,7 +1109,7 @@ func seedData() {
 		{
 			ID: "prod-005", Name: "LEGO テクニック ブガッティ", NameJa: "LEGO テクニック ブガッティ シロン 42083",
 			Category: "おもちゃ・ホビー", AlertPct: 10, TargetPrice: 35000,
-			Tags: []string{"lego", "テクニック"},
+			Tags:     []string{"lego", "テクニック"},
 			IsActive: true, CreatedAt: now, UpdatedAt: now,
 			Listings: []ProductListing{
 				{ProductID: "prod-005", Platform: PlatformRakuten, URL: "https://item.rakuten.co.jp/toysrus/5702016112603/", IsActive: true},
@@ -1203,25 +1203,25 @@ func seedData() {
 		{
 			ID: "alert-001", ProductID: "prod-001", ProductName: "Sony WH-1000XM5",
 			Platform: PlatformRakuten, AlertType: "new_low",
-			Message: "📉 過去最安値更新！ ¥36,800（前最安値: ¥37,500）",
+			Message:  "📉 過去最安値更新！ ¥36,800（前最安値: ¥37,500）",
 			OldPrice: 37500, NewPrice: 36800, DropPct: 1.87,
-			URL: "https://item.rakuten.co.jp/edion/4548736132276/",
+			URL:    "https://item.rakuten.co.jp/edion/4548736132276/",
 			IsRead: false, CreatedAt: now.Add(-2 * time.Hour),
 		},
 		{
 			ID: "alert-002", ProductID: "prod-002", ProductName: "Nintendo Switch 本体",
 			Platform: PlatformMercari, AlertType: "drop_pct",
-			Message: "📉 9.6%値下がり！ ¥27,000 → ¥24,400",
+			Message:  "📉 9.6%値下がり！ ¥27,000 → ¥24,400",
 			OldPrice: 27000, NewPrice: 24400, DropPct: 9.6,
-			URL: "https://jp.mercari.com/search?keyword=Nintendo+Switch+有機EL",
+			URL:    "https://jp.mercari.com/search?keyword=Nintendo+Switch+有機EL",
 			IsRead: false, CreatedAt: now.Add(-5 * time.Hour),
 		},
 		{
 			ID: "alert-003", ProductID: "prod-004", ProductName: "Dyson V15 Detect",
 			Platform: PlatformYahoo, AlertType: "target_hit",
-			Message: "🎯 目標価格に到達！ ¥70,500 → ¥68,500",
+			Message:  "🎯 目標価格に到達！ ¥70,500 → ¥68,500",
 			OldPrice: 70500, NewPrice: 68500, DropPct: 2.84,
-			URL: "https://shopping.yahoo.co.jp/product/detail/dysonv15/",
+			URL:    "https://shopping.yahoo.co.jp/product/detail/dysonv15/",
 			IsRead: true, CreatedAt: now.Add(-24 * time.Hour),
 		},
 	}
@@ -1260,7 +1260,10 @@ func formatPrice(n int) string {
 
 // GET /api/v1/products
 func handleProducts(w http.ResponseWriter, r *http.Request) {
-	if r.Method == http.MethodOptions { w.WriteHeader(204); return }
+	if r.Method == http.MethodOptions {
+		w.WriteHeader(204)
+		return
+	}
 
 	store.mu.RLock()
 	var list []*TrackedProduct
@@ -1379,16 +1382,16 @@ func handleCompare(w http.ResponseWriter, r *http.Request, productID string) {
 	}
 
 	type PlatformComparison struct {
-		Platform     Platform    `json:"platform"`
-		PlatformName string      `json:"platform_name"`
-		CurrentPrice int         `json:"current_price"`
-		AllTimeLow   int         `json:"all_time_low"`
-		AllTimeHigh  int         `json:"all_time_high"`
-		TrendDir     string      `json:"trend_dir"`
-		Points       int         `json:"points,omitempty"`
-		URL          string      `json:"url"`
-		IsAvailable  bool        `json:"is_available"`
-		LastChecked  time.Time   `json:"last_checked"`
+		Platform     Platform  `json:"platform"`
+		PlatformName string    `json:"platform_name"`
+		CurrentPrice int       `json:"current_price"`
+		AllTimeLow   int       `json:"all_time_low"`
+		AllTimeHigh  int       `json:"all_time_high"`
+		TrendDir     string    `json:"trend_dir"`
+		Points       int       `json:"points,omitempty"`
+		URL          string    `json:"url"`
+		IsAvailable  bool      `json:"is_available"`
+		LastChecked  time.Time `json:"last_checked"`
 	}
 
 	var comparisons []PlatformComparison

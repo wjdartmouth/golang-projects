@@ -51,32 +51,32 @@ type InvoiceRequest struct {
 type InvoiceItem struct {
 	Description string  `json:"description"`
 	Quantity    float64 `json:"quantity"`
-	Unit        string  `json:"unit"`   // 個, 時間, 式, etc.
+	Unit        string  `json:"unit"` // 個, 時間, 式, etc.
 	UnitPrice   float64 `json:"unit_price"`
-	TaxRate     float64 `json:"tax_rate"` // 0.10 or 0.08; defaults to 0.10
+	TaxRate     float64 `json:"tax_rate"`   // 0.10 or 0.08; defaults to 0.10
 	IsReduced   bool    `json:"is_reduced"` // 軽減税率対象
 }
 
 // InvoiceResult is the computed invoice
 type InvoiceResult struct {
-	InvoiceNo   string `json:"invoice_no"`
-	IssueDate   string `json:"issue_date"`
-	DueDate     string `json:"due_date"`
+	InvoiceNo string `json:"invoice_no"`
+	IssueDate string `json:"issue_date"`
+	DueDate   string `json:"due_date"`
 
-	Seller InvoiceParty     `json:"seller"`
-	Buyer  InvoiceParty     `json:"buyer"`
-	Items  []ComputedItem   `json:"items"`
+	Seller InvoiceParty   `json:"seller"`
+	Buyer  InvoiceParty   `json:"buyer"`
+	Items  []ComputedItem `json:"items"`
 
 	// Tax breakdown (インボイス制度対応 - 税率別合計)
 	TaxBreakdown []TaxGroup `json:"tax_breakdown"`
 
-	SubtotalExTax  int64 `json:"subtotal_ex_tax"`  // 税抜合計
-	TotalTax       int64 `json:"total_tax"`         // 消費税合計
-	TotalAmount    int64 `json:"total_amount"`      // 税込合計
+	SubtotalExTax int64 `json:"subtotal_ex_tax"` // 税抜合計
+	TotalTax      int64 `json:"total_tax"`       // 消費税合計
+	TotalAmount   int64 `json:"total_amount"`    // 税込合計
 
-	PaymentNote string `json:"payment_note,omitempty"`
+	PaymentNote string    `json:"payment_note,omitempty"`
 	BankInfo    *BankInfo `json:"bank_info,omitempty"`
-	Notes       string `json:"notes,omitempty"`
+	Notes       string    `json:"notes,omitempty"`
 
 	// Rendered HTML
 	HTML string `json:"html"`
@@ -84,12 +84,12 @@ type InvoiceResult struct {
 
 // TaxGroup groups items by tax rate (インボイス制度の要件)
 type TaxGroup struct {
-	TaxRate         float64 `json:"tax_rate"`
-	TaxRateLabel    string  `json:"tax_rate_label"`
-	SubtotalExTax   int64   `json:"subtotal_ex_tax"`
-	TaxAmount       int64   `json:"tax_amount"`
-	SubtotalIncTax  int64   `json:"subtotal_inc_tax"`
-	IsReduced       bool    `json:"is_reduced"`
+	TaxRate        float64 `json:"tax_rate"`
+	TaxRateLabel   string  `json:"tax_rate_label"`
+	SubtotalExTax  int64   `json:"subtotal_ex_tax"`
+	TaxAmount      int64   `json:"tax_amount"`
+	SubtotalIncTax int64   `json:"subtotal_inc_tax"`
+	IsReduced      bool    `json:"is_reduced"`
 }
 
 // ComputedItem adds calculated fields to InvoiceItem
