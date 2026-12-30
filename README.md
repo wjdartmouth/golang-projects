@@ -7,7 +7,8 @@ price tracking, and furigana injection middleware.
 
 Each service is a stdlib-first `net/http` app (Go 1.26), exposes a JSON
 REST API and `/health`, and can be run with `go run .` or Docker.
-Live overview: https://wjdartmouth.github.io/golang-projects/
+
+[Portfolio and browser demos](https://wjdartmouth.github.io/golang-projects/) · [Swagger UI](https://wjdartmouth.github.io/golang-projects/api/)
 
 This is a personal portfolio collection, not a single deployable
 microservices platform. Data is in-memory unless noted. Kintai supports PostgreSQL with bearer authentication and role-based access. The JLPT quiz supports JSON snapshots and PostgreSQL.
@@ -21,9 +22,11 @@ microservices platform. Data is in-memory unless noted. Kintai supports PostgreS
 
 [Architecture and engineering decisions](docs/architecture.md) · [OpenAPI reference](docs/openapi/README.md) · [Coverage and benchmarks](docs/measurements.md)
 
-## Dashboards
+## Browser demos
 
-| [Kintai attendance](kintai-api/dashboard.html) | [Price tracker](price-tracker/dashboard.html) |
+Try the [Furigana editor](https://wjdartmouth.github.io/golang-projects/furigana/demo.html) or open a dashboard below. The [JLPT quiz](jlpt-quiz-api/README.md) requires a running Go service.
+
+| [Kintai attendance](https://wjdartmouth.github.io/golang-projects/kintai-api/dashboard.html) | [Price tracker](https://wjdartmouth.github.io/golang-projects/price-tracker/dashboard.html) |
 |---|---|
 | [![Kintai attendance, employee hours and leave dashboard](docs/screenshots/kintai-api.png)](docs/screenshots/kintai-api.png) | [![Price tracker with marketplace comparisons and recent alerts](docs/screenshots/price-tracker.png)](docs/screenshots/price-tracker.png) |
 
@@ -45,13 +48,13 @@ Both dashboards run locally with embedded sample data. Select a screenshot to vi
 
 | # | Service | Folder | Port | Deps | Docs |
 |---|---------|--------|------|------|------|
-| 01 | 祝日 API | [holidays-api](./holidays-api/) | 8080 | stdlib | [README](./holidays-api/README.md) · [API](docs/openapi/holidays-api.yaml) |
-| 02 | 請求書 API | [invoice-gen](./invoice-gen/) | 8081 | stdlib | [README](./invoice-gen/README.md) · [API](docs/openapi/invoice-gen.yaml) |
-| 03 | 郵便番号 API | [postal-api](./postal-api/) | 8082 | x/text | [README](./postal-api/README.md) · [API](docs/openapi/postal-api.yaml) |
-| 04 | JLPT クイズ | [jlpt-quiz-api](./jlpt-quiz-api/) | 8083 | stdlib; optional lib/pq | [README](./jlpt-quiz-api/README.md) · [API](docs/openapi/jlpt-quiz-api.yaml) |
-| 05 | 勤怠管理 API | [kintai-api](./kintai-api/) | 8084 | lib/pq | [README](./kintai-api/README.md) · [API](docs/openapi/kintai-api.yaml) · [dashboard](./kintai-api/dashboard.html) |
-| 06 | 価格追跡 | [price-tracker](./price-tracker/) | 8085 | x/net, x/text | [README](./price-tracker/README.md) · [API](docs/openapi/price-tracker.yaml) · [dashboard](./price-tracker/dashboard.html) |
-| 07 | 振仮名 MW | [furigana](./furigana/) | 8086 | x/net | [README](./furigana/README.md) · [API](docs/openapi/furigana.yaml) · [demo](./furigana/demo.html) |
+| 01 | 祝日 API | [holidays-api](./holidays-api/) | 8080 | stdlib | [README](./holidays-api/README.md) · [Swagger UI](https://wjdartmouth.github.io/golang-projects/api/?service=holidays-api) |
+| 02 | 請求書 API | [invoice-gen](./invoice-gen/) | 8081 | stdlib | [README](./invoice-gen/README.md) · [Swagger UI](https://wjdartmouth.github.io/golang-projects/api/?service=invoice-gen) |
+| 03 | 郵便番号 API | [postal-api](./postal-api/) | 8082 | x/text | [README](./postal-api/README.md) · [Swagger UI](https://wjdartmouth.github.io/golang-projects/api/?service=postal-api) |
+| 04 | JLPT クイズ | [jlpt-quiz-api](./jlpt-quiz-api/) | 8083 | stdlib; optional lib/pq | [README](./jlpt-quiz-api/README.md) · [Swagger UI](https://wjdartmouth.github.io/golang-projects/api/?service=jlpt-quiz-api) |
+| 05 | 勤怠管理 API | [kintai-api](./kintai-api/) | 8084 | lib/pq | [README](./kintai-api/README.md) · [Swagger UI](https://wjdartmouth.github.io/golang-projects/api/?service=kintai-api) · [dashboard](https://wjdartmouth.github.io/golang-projects/kintai-api/dashboard.html) |
+| 06 | 価格追跡 | [price-tracker](./price-tracker/) | 8085 | x/net, x/text | [README](./price-tracker/README.md) · [Swagger UI](https://wjdartmouth.github.io/golang-projects/api/?service=price-tracker) · [dashboard](https://wjdartmouth.github.io/golang-projects/price-tracker/dashboard.html) |
+| 07 | 振仮名 MW | [furigana](./furigana/) | 8086 | x/net | [README](./furigana/README.md) · [Swagger UI](https://wjdartmouth.github.io/golang-projects/api/?service=furigana) · [demo](https://wjdartmouth.github.io/golang-projects/furigana/demo.html) |
 
 ### 01 — 祝日 API (Japanese Holidays)
 
@@ -161,6 +164,8 @@ golang-projects/
 │   └── README.md
 │
 ├── httpkit/                # HTTP limits, logging, errors and shutdown
+├── api/                   # Swagger UI for all seven services
+├── assets/                # Portfolio styles and illustrations
 ├── docs/                  # API specifications, diagrams, measurements and screenshots
 ├── scripts/               # Verify modules and generate coverage and benchmark reports
 ├── .github/workflows/     # Go verify, JLPT PostgreSQL, Jekyll
@@ -266,6 +271,15 @@ cat reports/summary.md
 ```
 
 [GitHub Actions](https://github.com/wjdartmouth/golang-projects/actions/workflows/go-verify.yml) publishes the summary and a downloadable `go-reports` artifact with profiles, HTML and raw benchmark results. CI also validates all seven [OpenAPI specifications](docs/openapi/README.md).
+
+CI requires 70% statement coverage for Price Tracker and 75% for Furigana, JLPT and Kintai. The [security workflow](.github/workflows/go-security.yml) runs on pull requests, pushes to main and weekly. It checks every Go module and the optional JLPT PostgreSQL build. [Dependabot](.github/dependabot.yml) checks Go dependencies, Docker base images and GitHub Actions weekly.
+
+Run the same vulnerability checks locally with the Go binary directory on your path.
+
+```bash
+go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+PATH="$(go env GOPATH)/bin:$PATH" bash scripts/scan-go.sh
+```
 
 CI also exercises Kintai against a disposable PostgreSQL 17 database. A separate JLPT PostgreSQL workflow runs when `jlpt-quiz-api/` or `httpkit/` changes. Run the JLPT adapter tests against a disposable, migrated database.
 

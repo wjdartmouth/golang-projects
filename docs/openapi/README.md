@@ -1,5 +1,15 @@
 # OpenAPI reference
 
+[Open Swagger UI](https://wjdartmouth.github.io/golang-projects/api/) to explore schemas and examples. Pick a service and press **Open API**. To send requests, start Docker Compose at the repository root, expand an operation and choose **Try it out**. The API addresses point to your own computer. Only enter disposable demo credentials. No API server is hosted by GitHub Pages.
+
+If your browser blocks requests to localhost from a public site, serve the explorer on loopback from a clean checkout in a second terminal.
+
+```bash
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+Open [the local explorer](http://127.0.0.1:8000/api/). The browser loads the pinned Swagger UI distribution from jsDelivr. Integrity hashes in [api/index.html](../../api/index.html) must be updated with the version.
+
 Each service has an independent OpenAPI 3.0.3 document. Open the YAML in an OpenAPI viewer or
 import it into an HTTP client. The local server addresses match the [Compose setup](../../README.md#quick-start).
 The 53 operations cover the seven health checks and the versioned APIs. Browser demos and CLI commands
