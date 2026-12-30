@@ -7,9 +7,7 @@ import (
 )
 
 func TestClockLifecycle(t *testing.T) {
-	previous := db
-	db = &Store{employees: map[string]*Employee{"test": {ID: "test"}}, attendance: make(map[string]*AttendanceRecord)}
-	defer func() { db = previous }()
+	db := &Store{employees: map[string]*Employee{"test": {ID: "test"}}, attendance: make(map[string]*AttendanceRecord)}
 	for _, c := range []struct {
 		kind, stamp   string
 		status, count int
@@ -23,7 +21,7 @@ func TestClockLifecycle(t *testing.T) {
 	} {
 		w := httptest.NewRecorder()
 		body := `{"employee_id":"test","type":"` + c.kind + `","timestamp":"2026-12-30T` + c.stamp + `+09:00"}`
-		handleClock(w, httptest.NewRequest("POST", "/api/v1/clock", strings.NewReader(body)))
+		db.handleClock(w, httptest.NewRequest("POST", "/api/v1/clock", strings.NewReader(body)))
 		if w.Code != c.status || len(db.clockRecords) != c.count {
 			t.Fatalf("%s %s: got status %d records %d", c.kind, c.stamp, w.Code, len(db.clockRecords))
 		}

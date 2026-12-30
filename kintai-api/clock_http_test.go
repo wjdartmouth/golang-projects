@@ -8,9 +8,7 @@ import (
 )
 
 func TestClockInvalidRequests(t *testing.T) {
-	previous := db
-	db = &Store{employees: map[string]*Employee{"test": {ID: "test"}}, attendance: make(map[string]*AttendanceRecord)}
-	defer func() { db = previous }()
+	db := &Store{employees: map[string]*Employee{"test": {ID: "test"}}, attendance: make(map[string]*AttendanceRecord)}
 	for _, c := range []struct {
 		method, body, code string
 		status             int
@@ -23,7 +21,7 @@ func TestClockInvalidRequests(t *testing.T) {
 	} {
 		t.Run(c.code, func(t *testing.T) {
 			w := httptest.NewRecorder()
-			handleClock(w, httptest.NewRequest(c.method, "/api/v1/clock", strings.NewReader(c.body)))
+			db.handleClock(w, httptest.NewRequest(c.method, "/api/v1/clock", strings.NewReader(c.body)))
 			var body map[string]string
 			if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 				t.Fatal(err)

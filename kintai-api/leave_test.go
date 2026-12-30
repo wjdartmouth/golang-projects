@@ -4,25 +4,22 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestLeaveDecisionIsFinal(t *testing.T) {
-	original := db
-	defer func() { db = original }()
 	balance := &LeaveBalance{Remaining: 10}
 	request := &LeaveRequest{
 		EmployeeID: "a", Days: 1, Status: "pending", Type: LeaveTypeAnnual,
 		StartDate: "invalid", EndDate: "2026-03-02",
 	}
-	db = &Store{
+	db := &Store{
 		attendance:    make(map[string]*AttendanceRecord),
 		leaveRequests: map[string]*LeaveRequest{"b": request},
-		leaveBalances: map[string]*LeaveBalance{leaveBalanceKey("a", time.Now().Year()): balance},
+		leaveBalances: map[string]*LeaveBalance{leaveBalanceKey("a", 2026): balance},
 	}
 	decide := func(action string) int {
 		w := httptest.NewRecorder()
-		handleLeaveApprove(w, httptest.NewRequest("POST", "/api/v1/leave/b/approve", strings.NewReader(`{"action":"`+action+`"}`)), "b")
+		db.handleLeaveApprove(w, httptest.NewRequest("POST", "/api/v1/leave/b/approve", strings.NewReader(`{"action":"`+action+`"}`)), "b")
 		return w.Code
 	}
 	if decide("invalid") != 400 || request.Status != "pending" {
