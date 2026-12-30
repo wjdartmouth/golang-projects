@@ -1239,19 +1239,7 @@ func runLookupCLI(word string) {
 	fmt.Printf("  品詞: %s\n", entry.POS)
 }
 
-func runServer() {
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8086"
-	}
-
-	// Build middleware
-	mw := New(Options{
-		Mode:  ModeHiragana,
-		Level: LevelAll,
-		Debug: true,
-	})
-
+func router(mw *Middleware) http.Handler {
 	// Wrap the demo page with furigana middleware
 	mux := http.NewServeMux()
 	demo := mw.Wrap(http.HandlerFunc(demoHandler(mw)))
@@ -1273,6 +1261,24 @@ func runServer() {
 			"backend": mw.annotator.Name(),
 		})
 	})
+
+	return mux
+}
+
+func runServer() {
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8086"
+	}
+
+	// Build middleware
+	mw := New(Options{
+		Mode:  ModeHiragana,
+		Level: LevelAll,
+		Debug: true,
+	})
+
+	mux := router(mw)
 
 	log.Printf("ふりがな注入サーバー起動: http://localhost:%s", port)
 	log.Printf("バックエンド: %s", mw.annotator.Name())

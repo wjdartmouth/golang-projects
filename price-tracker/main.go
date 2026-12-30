@@ -256,7 +256,10 @@ func (s *Scraper) fetch(targetURL string) ([]byte, error) {
 		return nil, fmt.Errorf("unsupported marketplace URL")
 	}
 	// Polite delay to avoid rate limiting
-	jitter := time.Duration(rand.Intn(1000)) * time.Millisecond
+	var jitter time.Duration
+	if s.delay > 0 {
+		jitter = time.Duration(rand.Intn(1000)) * time.Millisecond
+	}
 	select {
 	case <-s.ctx.Done():
 		return nil, s.ctx.Err()
@@ -474,7 +477,7 @@ func (s *Scraper) ScrapeRakuten(productURL string) (*PricePoint, error) {
 	stockNode := findNodeByAttr(doc, "", "class", "stock")
 	if stockNode != nil {
 		stockText := extractTextFromNode(stockNode)
-		if strings.Contains(stockText, "在庫あり") || strings.Contains(stockText, "在庫") {
+		if strings.Contains(stockText, "在庫あり") || strings.Contains(stockText, "在庫有") {
 			pp.Stock = "在庫あり"
 		} else if strings.Contains(stockText, "売り切れ") || strings.Contains(stockText, "在庫なし") {
 			pp.Stock = "在庫なし"
@@ -1701,34 +1704,7 @@ func runCLI(args []string) {
 // Main / Router
 // ─────────────────────────────────────────────
 
-func main() {
-	httpkit.ConfigureLogging("price-tracker")
-
-	// CLI mode: if -url flag or non-flag args present
-	if len(os.Args) > 1 && os.Args[1] == "scrape" {
-		runCLI(os.Args[2:])
-		return
-	}
-
-	seedData()
-
-	scraper := newScraper()
-	intervalStr := os.Getenv("CHECK_INTERVAL")
-	interval := 30 * time.Minute
-	if intervalStr != "" {
-		if d, err := time.ParseDuration(intervalStr); err == nil && d > 0 {
-			interval = d
-		}
-	}
-
-	scheduler := newScheduler(scraper, interval)
-	defer scheduler.Stop()
-
-	// Only start scheduler in production (not during demo)
-	if os.Getenv("AUTO_SCRAPE") == "true" {
-		scheduler.Start()
-	}
-
+func router(scheduler *Scheduler) http.Handler {
 	mux := http.NewServeMux()
 
 	// CORS preflight
@@ -1841,6 +1817,37 @@ CLIモード:
 		fmt.Fprintln(w, endpoints)
 	})
 
+	return mux
+}
+
+func main() {
+	httpkit.ConfigureLogging("price-tracker")
+
+	// CLI mode: if -url flag or non-flag args present
+	if len(os.Args) > 1 && os.Args[1] == "scrape" {
+		runCLI(os.Args[2:])
+		return
+	}
+
+	seedData()
+
+	scraper := newScraper()
+	intervalStr := os.Getenv("CHECK_INTERVAL")
+	interval := 30 * time.Minute
+	if intervalStr != "" {
+		if d, err := time.ParseDuration(intervalStr); err == nil && d > 0 {
+			interval = d
+		}
+	}
+
+	scheduler := newScheduler(scraper, interval)
+	defer scheduler.Stop()
+
+	// Only start scheduler in production (not during demo)
+	if os.Getenv("AUTO_SCRAPE") == "true" {
+		scheduler.Start()
+	}
+
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8085"
@@ -1848,7 +1855,7 @@ CLIモード:
 
 	log.Printf("価格追跡サービス 起動中: http://localhost:%s", port)
 	log.Printf("対応プラットフォーム: 楽天市場, Yahoo!ショッピング, Amazon.co.jp, メルカリ")
-	if err := httpkit.Serve(":"+port, mux); err != nil {
+	if err := httpkit.Serve(":"+port, router(scheduler)); err != nil {
 		log.Fatal(err)
 	}
 }
