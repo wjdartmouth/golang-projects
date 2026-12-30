@@ -73,7 +73,7 @@ curl -X POST http://localhost:8081/api/v1/invoice/generate \
 ## Docker
 
 ```bash
-docker build -t invoice-gen .
+docker build -f Dockerfile -t invoice-gen ..
 docker run -p 8081:8081 invoice-gen
 ```
 

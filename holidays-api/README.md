@@ -63,7 +63,7 @@ curl "http://localhost:8080/api/v1/next-business-day?from=2026-04-29"
 ## Docker
 
 ```bash
-docker build -t holidays-api .
+docker build -f Dockerfile -t holidays-api ..
 docker run -p 8080:8080 holidays-api
 ```
 

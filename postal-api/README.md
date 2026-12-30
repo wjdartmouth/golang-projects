@@ -64,7 +64,7 @@ curl "http://localhost:8082/api/v1/postal/validate?code=150-0001"
 ## Docker
 
 ```bash
-docker build -t postal-api .
+docker build -f Dockerfile -t postal-api ..
 docker run -p 8082:8082 postal-api
 # CSV を渡す場合:
 # docker run -p 8082:8082 -e POSTAL_CSV=/data/KEN_ALL.CSV -v $PWD/KEN_ALL.CSV:/data/KEN_ALL.CSV postal-api

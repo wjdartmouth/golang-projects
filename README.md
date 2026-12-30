@@ -1,19 +1,18 @@
 # Go × 日本 — Japanese Market Go Portfolio
 
-Seven self-contained Go HTTP services for real Japanese-domain problems:
+Seven Go HTTP services for real Japanese-domain problems:
 national holidays, qualified invoices (インボイス制度), Japan Post lookup,
 JLPT quizzes, labor-law attendance (労働基準法), e-commerce
 price tracking, and furigana injection middleware.
 
-Each service is a stdlib-first `net/http` app (Go 1.21), exposes a JSON
+Each service is a stdlib-first `net/http` app (Go 1.26), exposes a JSON
 REST API and `/health`, and can be run with `go run .` or Docker.
 Live overview: https://wjdartmouth.github.io/golang-projects/
 
 This is a personal portfolio collection, not a single deployable
-microservices platform. Data is in-memory unless noted. The JLPT quiz
-can optionally persist sessions to a JSON snapshot or PostgreSQL.
+microservices platform. Data is in-memory unless noted. Kintai supports PostgreSQL with bearer authentication and role-based access. The JLPT quiz supports JSON snapshots and PostgreSQL.
 
-[![Go Version](https://img.shields.io/badge/Go-1.21-00AED8?logo=go)](https://go.dev)
+[![Go Version](https://img.shields.io/badge/Go-1.26-00AED8?logo=go)](https://go.dev)
 [![License](https://img.shields.io/badge/License-MIT-gold)](./LICENSE)
 [![Services](https://img.shields.io/badge/Services-7-crimson)](#projects)
 [![CGO](https://img.shields.io/badge/CGO-free-brightgreen)](#tech-stack)
@@ -40,7 +39,7 @@ can optionally persist sessions to a JSON snapshot or PostgreSQL.
 | 02 | 請求書 API | [invoice-gen](./invoice-gen/) | 8081 | stdlib | [README](./invoice-gen/README.md) |
 | 03 | 郵便番号 API | [postal-api](./postal-api/) | 8082 | x/text | [README](./postal-api/README.md) |
 | 04 | JLPT クイズ | [jlpt-quiz-api](./jlpt-quiz-api/) | 8083 | stdlib; optional lib/pq | [README](./jlpt-quiz-api/README.md) |
-| 05 | 勤怠管理 API | [kintai-api](./kintai-api/) | 8084 | stdlib | [README](./kintai-api/README.md) · [dashboard](./kintai-api/dashboard.html) |
+| 05 | 勤怠管理 API | [kintai-api](./kintai-api/) | 8084 | lib/pq | [README](./kintai-api/README.md) · [dashboard](./kintai-api/dashboard.html) |
 | 06 | 価格追跡 | [price-tracker](./price-tracker/) | 8085 | x/net, x/text | [README](./price-tracker/README.md) · [dashboard](./price-tracker/dashboard.html) |
 | 07 | 振仮名 MW | [furigana](./furigana/) | 8086 | x/net | [README](./furigana/README.md) · [demo](./furigana/demo.html) |
 
@@ -74,7 +73,7 @@ See [jlpt-quiz-api/README.md](./jlpt-quiz-api/README.md) for the quiz flow, snap
 
 Attendance, overtime, and paid-leave workflows aligned with **労働基準法** articles 32, 34, 37, and 39, plus 36協定-style monthly overtime alerts. Includes clock-in/out, leave approval, and monthly summaries. Daily overtime is hours worked beyond 8. `dashboard.html` is a standalone browser mock with embedded sample data; open the file directly.
 
-See [kintai-api/README.md](./kintai-api/README.md) for endpoints and the tenure table. Run with `cd kintai-api && go run .` (port 8084).
+See [kintai-api/README.md](./kintai-api/README.md) for endpoints and the tenure table. Run with `cd kintai-api && KINTAI_DEMO=1 go run .` (port 8084).
 
 ### 06 — 価格追跡 (Price Tracker)
 
@@ -151,6 +150,7 @@ golang-projects/
 │   ├── Dockerfile
 │   └── README.md
 │
+├── httpkit/                # HTTP limits, logging, errors and shutdown
 ├── scripts/verify-go.sh   # Build, test, and vet all seven modules
 ├── .github/workflows/     # Go verify, JLPT PostgreSQL, Jekyll
 ├── docker-compose.yml     # Starts all 7 services; optional JLPT PostgreSQL profile
@@ -173,7 +173,7 @@ cd golang-projects
 docker compose up --build
 ```
 
-All seven services start on consecutive ports. The default JLPT service keeps sessions in memory.
+All seven services start on consecutive ports. Kintai runs in unauthenticated demo mode on host loopback. See [Kintai access and storage](kintai-api/README.md#configuring-access-and-storage) for the authenticated PostgreSQL profile. The default JLPT service keeps sessions in memory.
 
 | Service | Port | Path |
 |---------|------|------|
@@ -212,7 +212,7 @@ JLPT_DATABASE_URL='postgres://localhost/jlpt_quiz?sslmode=disable' \
 go run -tags postgres .
 ```
 
-Go downloads the dependencies for `price-tracker`, `postal-api`, and `furigana` on the first build. PostgreSQL sessions require `go run -tags postgres .`; the default `go run .` build keeps the in-memory store.
+Keep the sibling `httpkit/` module in the checkout. Go downloads external dependencies on the first build. Docker builds use the repository root as their context, for example `docker build -f postal-api/Dockerfile -t postal-api .`. PostgreSQL sessions require `go run -tags postgres .`; the default `go run .` build keeps the in-memory store.
 
 ### Health checks
 
@@ -225,15 +225,21 @@ done
 
 ---
 
+## HTTP behavior
+
+All seven services share [httpkit](httpkit/). It emits structured JSON logs with Go's `log/slog`, omitting raw request paths, queries, bodies and tokens from request logs. Servers limit headers to 64 KiB and request bodies to 2 MiB. Read-header, read, write and idle timeouts are 5, 15, 30 and 60 seconds. On SIGINT or SIGTERM, each server allows up to 20 seconds for active requests to finish.
+
+JSON handlers expect one object with known fields. API errors use `{"error":"code","message":"description"}`. Kintai protects employee data with role-based access. The six other services expose public demo APIs. Use a trusted gateway for access control, TLS and rate limiting before exposing them externally.
+
 ## Verification
 
-Requires Go 1.21 or newer and Bash. From the repository root:
+Requires Go 1.26 or newer and Bash. From the repository root:
 
 ```bash
 bash scripts/verify-go.sh
 ```
 
-The script runs `go build ./...`, `go test ./...`, and `go vet ./...` in all seven modules. Every module includes automated tests. The price tracker uses a simulated HTTP response for its scheduler test.
+The script runs `go build ./...`, `go test ./...`, and `go vet ./...` in all seven service modules and the shared HTTP module. Every module includes automated tests. The price tracker uses a simulated HTTP response for its scheduler test.
 
 GitHub Actions checks formatting with `gofmt` and runs the tests with the Go race detector. To run those tests locally, use a supported platform with cgo enabled and a C compiler installed.
 
@@ -241,7 +247,7 @@ GitHub Actions checks formatting with `gofmt` and runs the tests with the Go rac
 VERIFY_RACE=1 bash scripts/verify-go.sh
 ```
 
-A separate workflow runs JLPT PostgreSQL integration tests when `jlpt-quiz-api/` changes. Live adapter tests:
+CI also exercises Kintai against a disposable PostgreSQL 17 database. A separate JLPT PostgreSQL workflow runs when `jlpt-quiz-api/` or `httpkit/` changes. Run the JLPT adapter tests against a disposable, migrated database.
 
 ```bash
 cd jlpt-quiz-api
@@ -254,18 +260,18 @@ TEST_DATABASE_URL='postgres://...' bash scripts/test-postgres.sh
 
 | Component | Detail |
 |-----------|--------|
-| **Language** | Go 1.21 |
+| **Language** | Go 1.26 |
 | **HTTP** | `net/http` standard library — no web framework |
 | **JSON** | `encoding/json` standard library |
 | **Concurrency** | `sync.RWMutex` in-memory stores; JLPT PostgreSQL sessions use compare-and-swap revisions |
-| **Persistence** | In-memory by default. JLPT can use a JSON snapshot or optional PostgreSQL |
+| **Persistence** | Kintai and JLPT support PostgreSQL. JLPT also supports JSON checkpoints |
 | **HTML parsing** | `golang.org/x/net/html` (furigana middleware, price tracker) |
 | **Charset decoding** | `golang.org/x/text` — Shift-JIS (postal API and price tracker), EUC-JP (price tracker) |
-| **Containers** | Multi-stage Docker builds; scratch or alpine base |
+| **Containers** | Multi-stage Docker builds; non-root scratch images |
 | **CGO** | None — all services compile with `CGO_ENABLED=0` |
 | **Docs** | Bilingual README (Japanese + English) in every project folder |
 
-External dependencies are intentionally minimal. Default builds of four services use only the Go standard library. The price tracker and furigana middleware use `golang.org/x/net`. The postal API and price tracker use `golang.org/x/text`. `jlpt-quiz-api` stays stdlib-only unless it is built with `-tags postgres`, which adds `github.com/lib/pq` for optional session storage.
+External dependencies are intentionally minimal. Default builds of three services use only the Go standard library. Kintai uses `github.com/lib/pq`. The price tracker and furigana middleware use `golang.org/x/net`. The postal API and price tracker use `golang.org/x/text`. `jlpt-quiz-api` stays stdlib-only unless it is built with `-tags postgres`, which adds `github.com/lib/pq` for optional session storage.
 
 ---
 
