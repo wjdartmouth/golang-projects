@@ -821,12 +821,17 @@ func handleClock(w http.ResponseWriter, r *http.Request) {
 	}
 
 	db.mu.Lock()
-	db.clockRecords = append(db.clockRecords, record)
-
-	// Update attendance record for today
+	// Validate same-day clock transitions before mutating either collection.
 	dateStr := ts.Format("2006-01-02")
 	key := attendanceKey(req.EmployeeID, dateStr)
 	att, exists := db.attendance[key]
+	if (req.Type == "clock_in" && exists && (att.ClockIn != nil || att.ClockOut != nil)) ||
+		(req.Type == "clock_out" && (!exists || att.ClockIn == nil || att.ClockOut != nil || !ts.After(*att.ClockIn))) {
+		db.mu.Unlock()
+		writeError(w, 409, "invalid_clock_sequence", "Invalid clock event sequence")
+		return
+	}
+	db.clockRecords = append(db.clockRecords, record)
 	if !exists {
 		att = &AttendanceRecord{
 			ID:         fmt.Sprintf("att-%s-%s", req.EmployeeID, dateStr),
