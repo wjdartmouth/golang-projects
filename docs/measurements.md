@@ -9,10 +9,10 @@
 | `holidays-api` | 83.1% |
 | `invoice-gen` | 85.3% |
 | `postal-api` | 80.4% |
-| `jlpt-quiz-api` | 55.4% |
-| `kintai-api` | 45.2% |
-| `price-tracker` | 22.1% |
-| `furigana` | 40.4% |
+| `jlpt-quiz-api` | 78.9% |
+| `kintai-api` | 83.7% |
+| `price-tracker` | 77.9% |
+| `furigana` | 78.2% |
 | `httpkit` | 65.4% |
 
 ## Microbenchmarks
@@ -37,9 +37,9 @@ writes a fresh summary on each run and publishes the HTML, profiles, raw benchma
 `go-reports` artifact.
 
 This baseline used an Intel Xeon Platinum 8573C. Coverage measures statements reached by the
-default tests in each module, excluding the separate PostgreSQL integration runs. At 22.1%,
-the price tracker has the largest share of untested statements. Its live marketplace behavior
-depends on page layouts that can change independently of these tests.
+default tests in each module, excluding the separate PostgreSQL integration runs. CI enforces a 70% minimum for Price Tracker and 75% for JLPT, Kintai and Furigana.
+Price Tracker tests use offline fixtures for all four supported marketplaces. Live page layouts
+may change independently of the fixtures. The benchmark table retains the original Phase 3 baseline.
 
 ## What each benchmark measures
 
